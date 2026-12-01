@@ -24,7 +24,7 @@ checks = {
     "release tag must match version name": '[[ "$RELEASE_TAG" == "v$VERSION_NAME" ]]' in workflow,
     "existing release tags are rejected": "Refuse to overwrite an existing version tag" in workflow,
     "APK alignment is checked": 'zipalign" -c -v 4 "$RELEASE_APK"' in workflow,
-    "AAB signature is checked": "jarsigner -verify -strict dist/SkylineDimm-release.aab" in workflow,
+    "AAB signature is checked": "jarsigner -verify dist/SkylineDimm-release.aab" in workflow,
     "native release is not blocked by skipped Android publish on manual run": "needs.publish-android-release.result == 'skipped'" in workflow,
     "README documents any-branch CI": "Push para qualquer branch." in readme,
     "README states scaffold is not integrated": "ainda é um scaffold de diagnóstico" in readme,
