@@ -39,7 +39,7 @@ def edit(relative: str, replacements: list[tuple[str, str]]) -> None:
 # declaration and fail closed if upstream changes the expected source shape.
 gradle_file = root / "app/build.gradle"
 gradle_text = gradle_file.read_text(encoding="utf-8")
-debuggable_lines = list(re.finditer(r"(?m)^([ \\t]*)debuggable\\s+true\\s*(?://.*)?$", gradle_text))
+debuggable_lines = list(re.finditer(r"(?m)^([ \t]*)debuggable\s+true\s*(?://.*)?$", gradle_text))
 if len(debuggable_lines) != 1:
     raise SystemExit(
         "Expected exactly one explicit 'debuggable true' declaration in pinned app/build.gradle; "
