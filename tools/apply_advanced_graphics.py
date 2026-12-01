@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Patch the pinned Strato/Skyline source with Dimm graphics controls and VIC fixes."""
 from pathlib import Path
+import re
 import sys
 
 if len(sys.argv) != 2:
@@ -32,6 +33,23 @@ def edit(relative: str, replacements: list[tuple[str, str]]) -> None:
             raise SystemExit(f"{relative}: expected one exact patch anchor, found {count}: {old[:100]!r}")
         data = data.replace(old, new, 1)
     path.write_text(data, encoding="utf-8")
+
+# Release APKs must not carry Android's debuggable manifest flag.
+# The pinned upstream build.gradle currently sets it explicitly; patch exactly one
+# declaration and fail closed if upstream changes the expected source shape.
+gradle_file = root / "app/build.gradle"
+gradle_text = gradle_file.read_text(encoding="utf-8")
+debuggable_lines = list(re.finditer(r"(?m)^([ \t]*)debuggable\s+true\s*(?://.*)?$", gradle_text))
+if len(debuggable_lines) != 1:
+    raise SystemExit(
+        "Expected exactly one explicit 'debuggable true' declaration in pinned app/build.gradle; "
+        f"found {len(debuggable_lines)}. Review upstream release configuration before continuing."
+    )
+gradle_text = gradle_text[:debuggable_lines[0].start()] + \
+    debuggable_lines[0].group(1) + "debuggable false" + \
+    gradle_text[debuggable_lines[0].end():]
+gradle_file.write_text(gradle_text, encoding="utf-8")
+print("Forced Android release variant to debuggable=false.")
 
 # Keep Strato's native Kotlin/JNI namespace intact; only change install identity.
 edit("app/build.gradle", [

@@ -491,6 +491,11 @@ jobs:
           grep -q "package: name='com.dimm.skyline'" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"
           grep -q "versionCode='${{ steps.version.outputs.version_code }}'" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"
           grep -q "versionName='${{ steps.version.outputs.version_name }}'" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"
+          if grep -q "application-debuggable" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"; then
+            echo "::error::Native release APK is debuggable; refusing to upload or publish it."
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$GITHUB_WORKSPACE/reference-dist/SkylineDimm-M23-ARM64.apk"
           "$APKSIGNER" verify --verbose "$GITHUB_WORKSPACE/reference-dist/SkylineDimm-M23-ARM64.apk"
           unzip -l "$GITHUB_WORKSPACE/reference-dist/SkylineDimm-M23-ARM64.apk" | grep -q 'lib/arm64-v8a/libskyline.so'
           (
