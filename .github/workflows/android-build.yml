@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - "**"
-    tags:
-      - "v*"
   pull_request:
   workflow_dispatch:
     inputs:
@@ -309,7 +307,7 @@ jobs:
       version_code: ${{ steps.version.outputs.version_code }}
       release_tag: ${{ steps.version.outputs.release_tag }}
       persistent_signing: ${{ steps.signing.outputs.persistent }}
-    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_reference_core) || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/re4-video-decoder' || github.ref == 'refs/heads/feat/advanced-graphics-video-m23')) }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_reference_core) || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -547,6 +545,8 @@ jobs:
   publish-reference-release:
     name: Publish verified native Skyline Dimm APK
     needs: [build, reference-core-build, publish-android-release]
+    permissions:
+      contents: write
     if: ${{ always() && needs.build.result == 'success' && needs.reference-core-build.result == 'success' && needs.reference-core-build.outputs.persistent_signing == 'true' && (needs.publish-android-release.result == 'success' || needs.publish-android-release.result == 'skipped') && ((github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) || (github.event_name == 'workflow_dispatch' && inputs.build_reference_core)) }}
     runs-on: ubuntu-24.04
     steps:
