@@ -16,7 +16,7 @@ for line in (root / "version.properties").read_text(encoding="utf-8").splitlines
 checks = {
     "all branches run CI": 'branches:\n      - "**"' in workflow,
     "pull requests trigger CI": re.search(r"(?m)^  pull_request:\s*$", workflow) is not None,
-    "build is not excluded on pull requests": "github.event_name != 'pull_request'" not in workflow.split("  build:", 1)[1].split("  publish-android-release:", 1)[0],
+    "build is not excluded on pull requests": "github.event_name != 'pull_request'" not in workflow.split("  build:", 1)[1].split("    steps:", 1)[0],
     "least-privilege default permissions": re.search(r"(?m)^permissions:\n  contents: read$", workflow) is not None,
     "PRs do not receive release signing secrets": "if: ${{ github.event_name != 'pull_request' }}" in workflow,
     "persistent signing status is exported": "persistent_signing: ${{ steps.signing.outputs.persistent }}" in workflow,
