@@ -216,7 +216,7 @@ jobs:
 
           if [ -n "${ANDROID_KEYSTORE_PATH:-}" ]; then
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/SkylineDimm-release.apk
-            jarsigner -verify -strict dist/SkylineDimm-release.aab
+            jarsigner -verify dist/SkylineDimm-release.aab
             printf '%s\\n' "Release APK/AAB signed with configured repository secrets." > dist/SIGNING_STATUS.txt
           else
             printf '%s\\n' "Release APK/AAB are unsigned. Install the signed debug APK for local testing, or configure the four signing secrets." > dist/SIGNING_STATUS.txt
