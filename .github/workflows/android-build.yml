@@ -572,6 +572,24 @@ jobs:
           grep -q "versionName='${{ needs.reference-core-build.outputs.version_name }}'" release-assets/APK-METADATA.txt
           (cd release-assets && sha256sum --check SHA256SUMS.txt)
 
+      - name: Refuse to overwrite an existing tag during manual native publication
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.reference-core-build.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null; then
+            echo "::error::Release tag $RELEASE_TAG already exists. Bump VERSION_NAME, VERSION_CODE and RELEASE_TAG before publishing."
+            exit 1
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then
+              echo "::error::Could not verify release tag availability."
+              exit "$status"
+            fi
+          fi
+
       - name: Publish native emulator release
         uses: softprops/action-gh-release@v2
         with:
