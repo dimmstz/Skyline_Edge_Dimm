@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Fast contract checks for the GitHub Actions release workflow."""
+from pathlib import Path
+import re
+
+root = Path(__file__).resolve().parents[1]
+workflow = (root / ".github/workflows/android-build.yml").read_text(encoding="utf-8")
+readme = (root / "README.md").read_text(encoding="utf-8")
+version = {}
+for line in (root / "version.properties").read_text(encoding="utf-8").splitlines():
+    line = line.strip()
+    if line and not line.startswith("#") and "=" in line:
+        key, value = line.split("=", 1)
+        version[key.strip()] = value.strip()
+
+checks = {
+    "all branches run CI": 'branches:\n      - "**"' in workflow,
+    "pull requests trigger CI": re.search(r"(?m)^  pull_request:\s*$", workflow) is not None,
+    "build is not excluded on pull requests": "github.event_name != 'pull_request'" not in workflow,
+    "least-privilege default permissions": re.search(r"(?m)^permissions:\n  contents: read$", workflow) is not None,
+    "PRs do not receive release signing secrets": "if: ${{ github.event_name != 'pull_request' }}" in workflow,
+    "persistent signing status is exported": "persistent_signing: ${{ steps.signing.outputs.persistent }}" in workflow,
+    "release publication requires persistent signing": "needs.build.outputs.persistent_signing == 'true'" in workflow,
+    "release tag must match version name": '[[ "$RELEASE_TAG" == "v$VERSION_NAME" ]]' in workflow,
+    "existing release tags are rejected": "Refuse to overwrite an existing version tag" in workflow,
+    "APK alignment is checked": 'zipalign" -c -v 4 "$RELEASE_APK"' in workflow,
+    "AAB signature is checked": "jarsigner -verify -strict dist/SkylineDimm-release.aab" in workflow,
+    "native release is not blocked by skipped Android publish on manual run": "needs.publish-android-release.result == 'skipped'" in workflow,
+    "README documents any-branch CI": "Push para qualquer branch." in readme,
+    "README states scaffold is not integrated": "ainda é um scaffold de diagnóstico" in readme,
+}
+failed = [name for name, passed in checks.items() if not passed]
+for name, passed in checks.items():
+    print(("PASS" if passed else "FAIL") + ": " + name)
+if version.get("RELEASE_TAG") != "v" + version.get("VERSION_NAME", ""):
+    failed.append("version.properties RELEASE_TAG matches VERSION_NAME")
+    print("FAIL: version.properties RELEASE_TAG matches VERSION_NAME")
+else:
+    print("PASS: version.properties RELEASE_TAG matches VERSION_NAME")
+if failed:
+    raise SystemExit(f"{len(failed)} workflow contract check(s) failed")
+print(f"PASS: {len(checks) + 1} workflow contract checks.")
