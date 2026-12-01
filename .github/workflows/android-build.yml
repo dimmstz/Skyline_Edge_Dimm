@@ -43,6 +43,9 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Verify workflow and release contracts
+        run: python3 tests/test_workflow_contract.py
+
       - name: Resolve canonical Android release version
         id: version
         shell: bash
