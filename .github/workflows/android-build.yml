@@ -265,18 +265,24 @@ jobs:
         shell: bash
         env:
           RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null; then
-            echo "::error::Release tag $RELEASE_TAG already exists. Bump VERSION_NAME, VERSION_CODE and RELEASE_TAG before publishing."
-            exit 1
-          else
-            status=$?
-            if [ "$status" -ne 2 ]; then
-              echo "::error::Could not verify release tag availability."
-              exit "$status"
-            fi
-          fi
+          status="$(curl --silent --show-error --output "$RUNNER_TEMP/tag-response.json" --write-out '%{http_code}' \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG")"
+          case "$status" in
+            404) ;;
+            200)
+              echo "::error::Release tag $RELEASE_TAG already exists. Bump VERSION_NAME, VERSION_CODE and RELEASE_TAG before publishing."
+              exit 1
+              ;;
+            *)
+              echo "::error::Could not verify release tag availability (HTTP $status)."
+              exit 1
+              ;;
+          esac
 
       - name: Create or update version tag and GitHub release
         uses: softprops/action-gh-release@v2
@@ -577,18 +583,24 @@ jobs:
         shell: bash
         env:
           RELEASE_TAG: ${{ needs.reference-core-build.outputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null; then
-            echo "::error::Release tag $RELEASE_TAG already exists. Bump VERSION_NAME, VERSION_CODE and RELEASE_TAG before publishing."
-            exit 1
-          else
-            status=$?
-            if [ "$status" -ne 2 ]; then
-              echo "::error::Could not verify release tag availability."
-              exit "$status"
-            fi
-          fi
+          status="$(curl --silent --show-error --output "$RUNNER_TEMP/tag-response.json" --write-out '%{http_code}' \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG")"
+          case "$status" in
+            404) ;;
+            200)
+              echo "::error::Release tag $RELEASE_TAG already exists. Bump VERSION_NAME, VERSION_CODE and RELEASE_TAG before publishing."
+              exit 1
+              ;;
+            *)
+              echo "::error::Could not verify release tag availability (HTTP $status)."
+              exit 1
+              ;;
+          esac
 
       - name: Publish native emulator release
         uses: softprops/action-gh-release@v2
