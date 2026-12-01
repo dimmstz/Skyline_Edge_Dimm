@@ -644,4 +644,4 @@ jobs:
 # - Run numbers never become app versions.
 # - Tag-triggered runs are skipped to prevent recursive duplicate builds/releases.
 
-# CI trigger: compile the advanced graphics/video branch on demand via a branch push.
+# CI trigger: compile the native advanced graphics/video APK on every branch push.
