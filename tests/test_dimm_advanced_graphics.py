@@ -275,6 +275,12 @@ for required in (
     "NCA headerNca{backing, keyStore, false, nullptr, true}",
     "headerNca.header.programId != systemVersionProgramId",
     "headerNca.header.programId < firstFontProgramId",
+    "const auto rightsIdEmpty{headerNca.header.rightsId == skyline::crypto::KeyStore::Key128{}}",
+    "keyStore->titleKek[keyGeneration]",
+    "keyStore->areaKeyApplication",
+    "keyStore->areaKeyOcean",
+    "keyStore->areaKeySystem",
+    "if (!hasRequiredKeys)",
     "NCA nca{backing, keyStore}",
 ):
     if required not in loader_jni:
