@@ -52,7 +52,7 @@ Os artefatos temporários expiram conforme a retenção configurada no workflow.
 
 ### Build nativa Strato/Skyline (APK do emulador)
 
-A build nativa ARM64 é a compilação destinada a gerar o APK do emulador. **Ela agora é executada automaticamente em todo push de branch**, inclusive nas branches de desenvolvimento. Também pode ser iniciada manualmente marcando `build_reference_core`.
+A build nativa ARM64 é a compilação destinada a gerar o APK do emulador. **Ela agora é executada automaticamente em todo push de branch e em pull requests**, inclusive nas branches de desenvolvimento. Também pode ser iniciada manualmente marcando `build_reference_core`.
 
 O job baixa a revisão fixa da fonte Strato/Skyline, aplica os patches Dimm, executa os testes automatizados de vídeo/Vulkan e compila `SkylineDimm-M23-ARM64.apk`. O artefato correto é `Skyline-Dimm-Advanced-Graphics-Video-APK`.
 
