@@ -223,4 +223,12 @@ for label, (path, needles) in opacity_checks.items():
     if missing:
         raise SystemExit(f"{label}: missing implementation: {missing}")
 
+main_view_model = read("app/src/main/java/org/stratoemu/strato/MainViewModel.kt")
+if "get() = _stateData.value ?: MainState.Loading" not in main_view_model:
+    raise SystemExit("MainViewModel LiveData getter must provide a non-null Loading fallback")
+if "MutableLiveData<MainState>(MainState.Loading)" not in main_view_model:
+    raise SystemExit("MainViewModel LiveData must be initialized with a non-null Loading state")
+if "if (value != null) _stateData.postValue(value)" in main_view_model:
+    raise SystemExit("MainViewModel must not rely on nullable platform-type checks to satisfy LiveData lint")
+
 print(f"PASS: {len(checks)} end-to-end graphics/video integration checks.")
