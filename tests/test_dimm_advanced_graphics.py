@@ -254,6 +254,21 @@ for required in ("flattenFirmwareArchives(stagedFirmware)", "root.walkTopDown()"
     if required not in firmware_installer:
         raise SystemExit(f"Firmware import safety check missing: {required}")
 
+# Outdated keys must be reported by the native reader without allowing a C++
+# exception to unwind through JNI. Kotlin must reject the sentinel before fonts
+# are extracted or the previous firmware is replaced.
+loader_jni = read("app/src/main/cpp/loader_jni.cpp")
+for required in ('try {', 'catch (skyline::loader::loader_exception &error)',
+                 'NewStringUTF("-1")'):
+    if required not in loader_jni:
+        raise SystemExit(f"Firmware JNI outdated-key guard missing: {required}")
+if 'version == "-1"' not in firmware_installer:
+    raise SystemExit("Firmware installer must reject the outdated-key sentinel")
+if "Installed prod.keys are outdated for this firmware" not in firmware_installer:
+    raise SystemExit("Firmware installer must explain outdated prod.keys")
+if "failureMessage = error.message" not in firmware_preference:
+    raise SystemExit("Firmware import must show the native validation error to the user")
+
 # Both ROM metadata parsing and game launch must use the same seekable-FD
 # adapter, so SAF pipe/proxy descriptors from removable storage get a fallback.
 rom_file = read("app/src/main/java/org/stratoemu/strato/loader/RomFile.kt")
