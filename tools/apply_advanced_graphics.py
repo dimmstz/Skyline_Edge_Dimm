@@ -756,16 +756,16 @@ edit("app/src/main/java/org/stratoemu/strato/setup/FirmwareInstaller.kt", [
 # SAF providers may return non-seekable proxy descriptors; the native reader
 # requires random access. Copy only those files to a temporary cache inode.
 edit("app/src/main/java/org/stratoemu/strato/loader/RomFile.kt", [
-    ("import android.os.Build\\n",
-     "import android.os.Build\\n"
-     "import android.os.ParcelFileDescriptor\\n"
-     "import android.system.Os\\n"
-     "import android.system.OsConstants\\n"),
-    ("import java.io.ObjectInputStream\\n",
-     "import java.io.File\\n"
-     "import java.io.FileOutputStream\\n"
-     "import java.io.IOException\\n"
-     "import java.io.ObjectInputStream\\n"),
+    ("import android.os.Build\n",
+     "import android.os.Build\n"
+     "import android.os.ParcelFileDescriptor\n"
+     "import android.system.Os\n"
+     "import android.system.OsConstants\n"),
+    ("import java.io.ObjectInputStream\n",
+     "import java.io.File\n"
+     "import java.io.FileOutputStream\n"
+     "import java.io.IOException\n"
+     "import java.io.ObjectInputStream\n"),
     ("""/**
  * An enumeration of all supported ROM formats
 """,
