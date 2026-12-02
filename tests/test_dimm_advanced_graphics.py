@@ -228,7 +228,36 @@ if "get() = _stateData.value ?: MainState.Loading" not in main_view_model:
     raise SystemExit("MainViewModel LiveData getter must provide a non-null Loading fallback")
 if "MutableLiveData<MainState>(MainState.Loading)" not in main_view_model:
     raise SystemExit("MainViewModel LiveData must be initialized with a non-null Loading state")
+
 if "if (value != null) _stateData.postValue(value)" in main_view_model:
     raise SystemExit("MainViewModel must not rely on nullable platform-type checks to satisfy LiveData lint")
+
+# Firmware import must accept nested ZIP layouts without replacing the installed
+# firmware until all NCA files have been staged and validated.
+firmware_installer = read("app/src/main/java/org/stratoemu/strato/setup/FirmwareInstaller.kt")
+for required in ("flattenFirmwareArchives(stagedFirmware)", "root.walkTopDown()",
+                 'it.extension.equals("nca", true)', "duplicate NCA filename",
+                 "fetchFirmwareVersion(stagedFirmware.path, keys)",
+                 "DirectoryTransaction.replace("):
+    if required not in firmware_installer:
+        raise SystemExit(f"Firmware import safety check missing: {required}")
+
+# Both ROM metadata parsing and game launch must use the same seekable-FD
+# adapter, so SAF pipe/proxy descriptors from removable storage get a fallback.
+rom_file = read("app/src/main/java/org/stratoemu/strato/loader/RomFile.kt")
+for required in ("openSeekableRomDescriptor", "Os.lseek(", "OsConstants.SEEK_END",
+                 "File.createTempFile(", "source.copyTo(target, 1024 * 1024)",
+                 "ParcelFileDescriptor.open(staged, ParcelFileDescriptor.MODE_READ_ONLY)"):
+    if required not in rom_file:
+        raise SystemExit(f"Seekable ROM descriptor fallback missing: {required}")
+if "openSeekableRomDescriptor(context, uri).use" not in rom_file:
+    raise SystemExit("ROM metadata parsing bypasses the seekable descriptor fallback")
+
+emulation_activity = read("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt")
+if "openSeekableRomDescriptor(this, rom)" not in emulation_activity:
+    raise SystemExit("Game launch bypasses the seekable descriptor fallback")
+if "import org.stratoemu.strato.loader.openSeekableRomDescriptor" not in emulation_activity:
+    raise SystemExit("Game launch is missing the seekable descriptor helper import")
+
 
 print(f"PASS: {len(checks)} end-to-end graphics/video integration checks.")
