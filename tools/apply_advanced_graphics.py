@@ -699,6 +699,133 @@ edit("app/src/main/res/values/dimm_advanced_graphics.xml", [
 </resources>""")
 ])
 
+
+# Firmware archives may wrap registered NCAs in one or more directories.
+edit("app/src/main/java/org/stratoemu/strato/setup/FirmwareInstaller.kt", [
+    ("""            val files = stagedFirmware.listFiles()
+            if (files.isNullOrEmpty() || files.any { !it.isFile || !it.name.endsWith(".nca", true) || it.length() == 0L })
+                throw IOException("Select a ZIP containing firmware NCA files")
+""",
+     """            flattenFirmwareArchives(stagedFirmware)
+            val files = stagedFirmware.listFiles()?.filter { it.isFile && it.extension.equals("nca", true) }.orEmpty()
+            if (files.isEmpty() || files.any { it.length() <= 0L })
+                throw IOException("Select a ZIP containing valid firmware NCA files")
+"""),
+    ("""    private external fun fetchFirmwareVersion(systemArchivesPath: String, keysPath: String): String
+""",
+     """    /**
+     * Native NCA enumeration is non-recursive, while firmware ZIPs commonly
+     * include a version-named parent directory. Flatten only NCA payloads.
+     */
+    private fun flattenFirmwareArchives(root: File) {
+        val archives = root.walkTopDown().filter {
+            it.isFile && it.extension.equals("nca", true)
+        }.toList()
+        if (archives.isEmpty())
+            throw IOException("The selected ZIP contains no firmware NCA files")
+
+        val names = HashSet<String>()
+        archives.forEach { source ->
+            if (!names.add(source.name))
+                throw IOException("Firmware ZIP contains duplicate NCA filename: \${source.name}")
+            if (source.parentFile != root) {
+                val destination = File(root, source.name)
+                if (!source.renameTo(destination)) {
+                    try {
+                        source.copyTo(destination, overwrite = false)
+                        if (!source.delete())
+                            throw IOException("Unable to finish staging \${source.name}")
+                    } catch (error: Exception) {
+                        destination.delete()
+                        throw error
+                    }
+                }
+            }
+        }
+
+        root.listFiles()?.filter { it.isDirectory || !it.extension.equals("nca", true) }?.forEach {
+            if (!it.deleteRecursively())
+                throw IOException("Unable to clean firmware staging directory")
+        }
+    }
+
+    private external fun fetchFirmwareVersion(systemArchivesPath: String, keysPath: String): String
+""")
+])
+
+# SAF providers may return non-seekable proxy descriptors; the native reader
+# requires random access. Copy only those files to a temporary cache inode.
+edit("app/src/main/java/org/stratoemu/strato/loader/RomFile.kt", [
+    ("import android.os.Build\\n",
+     "import android.os.Build\\n"
+     "import android.os.ParcelFileDescriptor\\n"
+     "import android.system.Os\\n"
+     "import android.system.OsConstants\\n"),
+    ("import java.io.ObjectInputStream\\n",
+     "import java.io.File\\n"
+     "import java.io.FileOutputStream\\n"
+     "import java.io.IOException\\n"
+     "import java.io.ObjectInputStream\\n"),
+    ("""/**
+ * An enumeration of all supported ROM formats
+""",
+     """/**
+ * Opens a ROM as a seekable descriptor for the native random-access reader.
+ * Normal SD-card files are used directly. SAF providers that expose pipes or
+ * proxy FDs are staged to cache and unlinked after opening.
+ */
+internal fun openSeekableRomDescriptor(context: Context, uri: Uri): ParcelFileDescriptor {
+    val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
+        ?: throw IOException("Unable to open selected game file")
+    val seekable = try {
+        val end = Os.lseek(descriptor.fileDescriptor, 0L, OsConstants.SEEK_END)
+        end > 0L && Os.lseek(descriptor.fileDescriptor, 0L, OsConstants.SEEK_SET) == 0L
+    } catch (_: Exception) {
+        false
+    }
+    if (seekable)
+        return descriptor
+    descriptor.close()
+
+    val staged = File.createTempFile("skyline-rom-", ".cache", context.cacheDir)
+    try {
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IOException("Unable to stream selected game from storage")
+        input.use { source ->
+            FileOutputStream(staged).use { target ->
+                source.copyTo(target, 1024 * 1024)
+                target.fd.sync()
+            }
+        }
+        if (staged.length() <= 0L)
+            throw IOException("Selected game file is empty or unreadable")
+        return ParcelFileDescriptor.open(staged, ParcelFileDescriptor.MODE_READ_ONLY).also {
+            // Linux retains the unlinked inode until the native FD is closed.
+            staged.delete()
+        }
+    } catch (error: Exception) {
+        staged.delete()
+        throw error
+    }
+}
+
+/**
+ * An enumeration of all supported ROM formats
+"""),
+    ("""        context.contentResolver.openFileDescriptor(uri, "r")!!.use {
+""",
+     """        openSeekableRomDescriptor(context, uri).use {
+""")
+])
+
+edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
+    ("""        @SuppressLint("Recycle")
+        val romFd = contentResolver.openFileDescriptor(rom, "r")!!
+""",
+     """        val romFd = openSeekableRomDescriptor(this, rom)
+""")
+])
+
 print("Applied Dimm advanced graphics settings: Vulkan resolution scale, mipmap LOD bias, anisotropy, GPU scheduling, clocks, memory and frame pacing controls.")
 
 # VFX/FPS backend audit instrumentation. Record real Vulkan capabilities only;
