@@ -896,6 +896,48 @@ edit("app/src/main/cpp/loader_jni.cpp", [
             if (headerNca.header.programId != systemVersionProgramId)
                 continue;
 
+            // Validate the exact key material required by this NCA before the
+            // full constructor reaches ReadRomFs/CreateBacking/GetKeyAreaKey.
+            const auto legacyGeneration{static_cast<skyline::u8>(headerNca.header.legacyKeyGenerationType)};
+            const auto modernGeneration{static_cast<skyline::u8>(headerNca.header.keyGenerationType)};
+            auto keyGeneration{std::max(legacyGeneration, modernGeneration)};
+            if (keyGeneration > 0)
+                --keyGeneration;
+
+            const auto rightsIdEmpty{headerNca.header.rightsId == skyline::crypto::KeyStore::Key128{}};
+            bool hasRequiredKeys{true};
+            for (size_t sectionIndex{}; sectionIndex < headerNca.header.fsEntries.size(); ++sectionIndex) {
+                const auto &sectionEntry{headerNca.header.fsEntries[sectionIndex]};
+                const auto &sectionHeader{headerNca.header.sectionHeaders[sectionIndex]};
+                if (!sectionEntry.startOffset || !sectionEntry.endOffset ||
+                    static_cast<skyline::u8>(sectionHeader.fsType) != 0 ||
+                    static_cast<skyline::u8>(sectionHeader.hashType) != 3)
+                    continue;
+
+                const auto encryptionType{static_cast<skyline::u8>(sectionHeader.encryptionType)};
+                if (encryptionType != 3 && encryptionType != 4)
+                    continue;
+
+                if (!rightsIdEmpty) {
+                    const auto titleKey{keyStore->GetTitleKey(headerNca.header.rightsId)};
+                    if (!titleKey || !keyStore->titleKek[keyGeneration]) {
+                        hasRequiredKeys = false;
+                        break;
+                    }
+                } else {
+                    const auto keyAreaType{static_cast<skyline::u8>(headerNca.header.keyAreaEncryptionKeyType)};
+                    const auto *keyAreaKeys = keyAreaType == 0 ? &keyStore->areaKeyApplication :
+                        keyAreaType == 1 ? &keyStore->areaKeyOcean :
+                        keyAreaType == 2 ? &keyStore->areaKeySystem : nullptr;
+                    if (!keyAreaKeys || !(*keyAreaKeys)[keyGeneration]) {
+                        hasRequiredKeys = false;
+                        break;
+                    }
+                }
+            }
+            if (!hasRequiredKeys)
+                return env->NewStringUTF("-1");
+
             skyline::vfs::NCA nca{backing, keyStore};
             if (nca.romFs != nullptr) {
 """),
