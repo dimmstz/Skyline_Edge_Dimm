@@ -16,6 +16,7 @@ for line in (root / "version.properties").read_text(encoding="utf-8").splitlines
 checks = {
     "all branches run CI": 'branches:\n      - "**"' in workflow,
     "pull requests trigger CI": re.search(r"(?m)^  pull_request:\s*$", workflow) is not None,
+    "push and pull request builds share one concurrency group": "group: skyline-android-${{ github.repository }}-${{ github.head_ref || github.ref_name }}" in workflow,
     "build is not excluded on pull requests": "if: ${{ github.ref_type != 'tag' }}" in workflow and "if: ${{ github.ref_type != 'tag' && github.event_name != 'pull_request' }}" not in workflow,
     "least-privilege default permissions": re.search(r"(?m)^permissions:\n  contents: read$", workflow) is not None,
     "PRs do not receive release signing secrets": "if: ${{ github.event_name != 'pull_request' }}" in workflow,
