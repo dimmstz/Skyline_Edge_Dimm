@@ -879,9 +879,10 @@ edit("app/src/main/java/org/stratoemu/strato/setup/FirmwareInstaller.kt", [
 """)
 ])
 
-# An outdated prod.keys file can make the native NCA reader throw a loader_exception.
-# Catch it inside the JNI entry point (never unwind C++ across JNI) and return a
-# sentinel that the Kotlin installer turns into a safe, user-visible error.
+# Firmware archives contain many NCAs. Inspect only their fixed headers first:
+# constructing a full NCA decrypts every section and can dereference a missing or
+# invalid key-area key before we know whether that archive is the system-version NCA.
+# Fully parse only the one NCA whose program ID is actually needed.
 edit("app/src/main/cpp/loader_jni.cpp", [
     ("""    for (const auto &entry : systemArchives->Read()) {
         std::shared_ptr<skyline::vfs::Backing> backing{systemArchivesFileSystem->OpenFile(entry.name)};
@@ -891,9 +892,12 @@ edit("app/src/main/cpp/loader_jni.cpp", [
 """, """    try {
         for (const auto &entry : systemArchives->Read()) {
             std::shared_ptr<skyline::vfs::Backing> backing{systemArchivesFileSystem->OpenFile(entry.name)};
-            auto nca{skyline::vfs::NCA(backing, keyStore)};
+            skyline::vfs::NCA headerNca{backing, keyStore, false, nullptr, true};
+            if (headerNca.header.programId != systemVersionProgramId)
+                continue;
 
-            if (nca.header.programId == systemVersionProgramId && nca.romFs != nullptr) {
+            skyline::vfs::NCA nca{backing, keyStore};
+            if (nca.romFs != nullptr) {
 """),
     ("""    return env->NewStringUTF("");
 }
@@ -906,7 +910,21 @@ std::vector<skyline::u8> decodeBfttfFont""",
     return env->NewStringUTF("");
 }
 
-std::vector<skyline::u8> decodeBfttfFont""")
+std::vector<skyline::u8> decodeBfttfFont"""),
+    ("""    for (const auto &entry : systemArchives->Read()) {
+        std::shared_ptr<skyline::vfs::Backing> backing{systemArchivesFileSystem->OpenFile(entry.name)};
+        auto nca{skyline::vfs::NCA(backing, keyStore)};
+
+        if (nca.header.programId >= firstFontProgramId && nca.header.programId <= lastFontProgramId && nca.romFs != nullptr) {
+""", """    for (const auto &entry : systemArchives->Read()) {
+        std::shared_ptr<skyline::vfs::Backing> backing{systemArchivesFileSystem->OpenFile(entry.name)};
+        skyline::vfs::NCA headerNca{backing, keyStore, false, nullptr, true};
+        if (headerNca.header.programId < firstFontProgramId || headerNca.header.programId > lastFontProgramId)
+            continue;
+
+        skyline::vfs::NCA nca{backing, keyStore};
+        if (nca.romFs != nullptr) {
+""")
 ])
 
 # SAF providers may return non-seekable proxy descriptors; the native reader
