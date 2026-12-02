@@ -1154,3 +1154,85 @@ edit("app/src/main/java/org/stratoemu/strato/MainViewModel.kt", [
 """)
 ])
 
+
+
+# A non-null initial Loading state is required by LiveData lint, but it must
+# not be reused as the scan mutex. The previous guard returned immediately on
+# first launch because state was already Loading, leaving the game library empty.
+edit("app/src/main/java/org/stratoemu/strato/MainViewModel.kt", [
+    ("""    private val _stateData = MutableLiveData<MainState>(MainState.Loading)
+""",
+     """    private val _stateData = MutableLiveData<MainState>(MainState.Loading)
+    @Volatile private var isLoadingRoms = false
+"""),
+    ("""        if (state == MainState.Loading)
+            return
+        state = MainState.Loading
+
+        val romsFile = File(getApplication<StratoApplication>().filesDir.canonicalPath + "/roms.bin")
+
+        viewModelScope.launch(Dispatchers.IO) {
+            if (loadFromFile && romsFile.exists()) {
+                try {
+                    state = MainState.Loaded(fromFile(romsFile))
+                    checkRomHash(searchLocation, systemLanguage)
+                    return@launch
+                } catch (e : Exception) {
+                    Log.w(TAG, "Ran into exception while loading: ${e.message}")
+                }
+            }
+
+            state = if (searchLocation.toString().isEmpty()) {
+                MainState.Loaded(ArrayList())
+            } else {
+                try {
+                    KeyReader.importFromLocation(context, searchLocation)
+                    val romElements = romProvider.loadRoms(searchLocation, systemLanguage)
+                    romElements.toFile(romsFile)
+                    MainState.Loaded(romElements)
+                } catch (e : Exception) {
+                    Log.w(TAG, "Ran into exception while saving: ${e.message}", e)
+                    MainState.Error(e)
+                }
+            }
+        }
+""",
+     """        if (isLoadingRoms)
+            return
+        isLoadingRoms = true
+        state = MainState.Loading
+
+        val romsFile = File(getApplication<StratoApplication>().filesDir.canonicalPath + "/roms.bin")
+
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                if (loadFromFile && romsFile.exists()) {
+                    try {
+                        state = MainState.Loaded(fromFile(romsFile))
+                        checkRomHash(searchLocation, systemLanguage)
+                        return@launch
+                    } catch (e : Exception) {
+                        Log.w(TAG, "Ran into exception while loading: ${e.message}")
+                    }
+                }
+
+                state = if (searchLocation.toString().isEmpty()) {
+                    MainState.Loaded(ArrayList())
+                } else {
+                    try {
+                        KeyReader.importFromLocation(context, searchLocation)
+                        val romElements = romProvider.loadRoms(searchLocation, systemLanguage)
+                        romElements.toFile(romsFile)
+                        Log.i(TAG, "ROM scan completed: ${romElements.size} supported files from $searchLocation")
+                        MainState.Loaded(romElements)
+                    } catch (e : Exception) {
+                        Log.w(TAG, "Ran into exception while saving: ${e.message}", e)
+                        MainState.Error(e)
+                    }
+                }
+            } finally {
+                isLoadingRoms = false
+            }
+        }
+""")
+])
