@@ -791,3 +791,12 @@ edit("app/src/main/res/values/dimm_advanced_graphics.xml", [
 ])
 
 print("Applied Vulkan vendor detection: Qualcomm Adreno (0x5143), ARM Mali (0x13B5), conservative automatic resolution/LOD/anisotropy profile, and unknown-vendor fallback.");
+
+# Kotlin LiveData exposes a nullable value even when its generic type is non-null.
+# Keep the existing nullable state getter, but only post concrete MainState instances.
+# This satisfies Android Lint's NullSafeMutableLiveData check without suppressing lint.
+edit("app/src/main/java/org/stratoemu/strato/MainViewModel.kt", [
+    ("        set(value) = _stateData.postValue(value)\\n",
+     "        set(value) { if (value != null) _stateData.postValue(value) }\\n")
+])
+
