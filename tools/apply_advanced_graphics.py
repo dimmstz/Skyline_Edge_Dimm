@@ -766,10 +766,12 @@ edit("app/src/main/java/org/stratoemu/strato/preference/FirmwareImportPreference
     private val documentPicker = (context as ComponentActivity).registerForActivityResult(ActivityResultContracts.OpenDocument()) {
         it?.let { uri ->
             val task : () -> Unit = {
+                var failureMessage: String? = null
                 val installedVersion = try {
                     FirmwareInstaller.install(context, uri)
                 } catch (error : Exception) {
                     Log.e("FirmwareImport", "Transactional firmware installation failed", error)
+                    failureMessage = error.message
                     null
                 }
                 CoroutineScope(Dispatchers.Main).launch {
@@ -778,7 +780,7 @@ edit("app/src/main/java/org/stratoemu/strato/preference/FirmwareImportPreference
                         notifyChanged()
                         Snackbar.make((context as SettingsActivity).binding.root, R.string.import_firmware_success, Snackbar.LENGTH_LONG).show()
                     } else {
-                        Snackbar.make((context as SettingsActivity).binding.root, R.string.error, Snackbar.LENGTH_LONG).show()
+                        Snackbar.make((context as SettingsActivity).binding.root, failureMessage ?: context.getString(R.string.error), Snackbar.LENGTH_LONG).show()
                     }
                 }
             }
@@ -862,6 +864,43 @@ edit("app/src/main/java/org/stratoemu/strato/setup/FirmwareInstaller.kt", [
 
     private external fun fetchFirmwareVersion(systemArchivesPath: String, keysPath: String): String
 """)
+])
+
+# A stale keyset is reported by the guarded JNI reader as a sentinel. Convert it
+# to a Kotlin IOException before font extraction or the installation transaction.
+edit("app/src/main/java/org/stratoemu/strato/setup/FirmwareInstaller.kt", [
+    ("""            val version = fetchFirmwareVersion(stagedFirmware.path, keys)
+            if (version.isBlank()) throw IOException("Firmware could not be verified with the installed prod.keys")
+""",
+     """            val version = fetchFirmwareVersion(stagedFirmware.path, keys)
+            if (version == "-1")
+                throw IOException("Installed prod.keys are outdated for this firmware")
+            if (version.isBlank()) throw IOException("Firmware could not be verified with the installed prod.keys")
+""")
+])
+
+# An outdated prod.keys file can make the native NCA reader throw a loader_exception.
+# Catch it inside the JNI entry point (never unwind C++ across JNI) and return a
+# sentinel that the Kotlin installer turns into a safe, user-visible error.
+edit("app/src/main/cpp/loader_jni.cpp", [
+    ("""    for (const auto &entry : systemArchives->Read()) {
+        std::shared_ptr<skyline::vfs::Backing> backing{systemArchivesFileSystem->OpenFile(entry.name)};
+""", """    try {
+        for (const auto &entry : systemArchives->Read()) {
+            std::shared_ptr<skyline::vfs::Backing> backing{systemArchivesFileSystem->OpenFile(entry.name)};
+"""),
+    ("""    return env->NewStringUTF("");
+}
+
+std::vector<skyline::u8> decodeBfttfFont""",
+     """    } catch (skyline::loader::loader_exception &error) {
+        return env->NewStringUTF("-1");
+    }
+
+    return env->NewStringUTF("");
+}
+
+std::vector<skyline::u8> decodeBfttfFont""")
 ])
 
 # SAF providers may return non-seekable proxy descriptors; the native reader
