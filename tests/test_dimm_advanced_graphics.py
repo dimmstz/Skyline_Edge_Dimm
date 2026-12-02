@@ -234,6 +234,14 @@ if "if (value != null) _stateData.postValue(value)" in main_view_model:
 
 # Firmware import must accept nested ZIP layouts without replacing the installed
 # firmware until all NCA files have been staged and validated.
+firmware_preference = read("app/src/main/java/org/stratoemu/strato/preference/FirmwareImportPreference.kt")
+if "FirmwareInstaller.install(context, uri)" not in firmware_preference:
+    raise SystemExit("Settings firmware import must use the transactional installer")
+if "fetchFirmwareVersion(" in firmware_preference or "extractFonts(" in firmware_preference:
+    raise SystemExit("Settings firmware import must not call JNI directly")
+if "firmwarePath.deleteRecursively()" in firmware_preference:
+    raise SystemExit("Settings firmware import must not delete installed firmware before validation")
+
 firmware_installer = read("app/src/main/java/org/stratoemu/strato/setup/FirmwareInstaller.kt")
 for required in ("flattenFirmwareArchives(stagedFirmware)", "root.walkTopDown()",
                  'it.extension.equals("nca", true)', "duplicate NCA filename",
