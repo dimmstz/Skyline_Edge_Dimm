@@ -766,20 +766,20 @@ edit("app/src/main/java/org/stratoemu/strato/preference/FirmwareImportPreference
     private val documentPicker = (context as ComponentActivity).registerForActivityResult(ActivityResultContracts.OpenDocument()) {
         it?.let { uri ->
             val task : () -> Unit = {
-                val messageToShow = try {
-                    val version = FirmwareInstaller.install(context, uri)
-                    CoroutineScope(Dispatchers.Main).launch {
-                        persistString(version)
-                        notifyChanged()
-                        Snackbar.make((context as SettingsActivity).binding.root, R.string.import_firmware_success, Snackbar.LENGTH_LONG).show()
-                    }
-                    return@task
+                val installedVersion = try {
+                    FirmwareInstaller.install(context, uri)
                 } catch (error : Exception) {
                     Log.e("FirmwareImport", "Transactional firmware installation failed", error)
-                    CoroutineScope(Dispatchers.Main).launch {
+                    null
+                }
+                CoroutineScope(Dispatchers.Main).launch {
+                    if (installedVersion != null) {
+                        persistString(installedVersion)
+                        notifyChanged()
+                        Snackbar.make((context as SettingsActivity).binding.root, R.string.import_firmware_success, Snackbar.LENGTH_LONG).show()
+                    } else {
                         Snackbar.make((context as SettingsActivity).binding.root, R.string.error, Snackbar.LENGTH_LONG).show()
                     }
-                    return@task
                 }
             }
 
