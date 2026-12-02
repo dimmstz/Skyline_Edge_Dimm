@@ -241,6 +241,10 @@ if "fetchFirmwareVersion(" in firmware_preference or "extractFonts(" in firmware
     raise SystemExit("Settings firmware import must not call JNI directly")
 if "firmwarePath.deleteRecursively()" in firmware_preference:
     raise SystemExit("Settings firmware import must not delete installed firmware before validation")
+if "CoroutineScope(Dispatchers.Main).launch {" not in firmware_preference:
+    raise SystemExit("Firmware preference updates and result messages must run on the Android main thread")
+if "Snackbar.make((context as SettingsActivity).binding.root, R.string.import_firmware_success" not in firmware_preference:
+    raise SystemExit("Firmware success notification must be dispatched to the main thread")
 
 firmware_installer = read("app/src/main/java/org/stratoemu/strato/setup/FirmwareInstaller.kt")
 for required in ("flattenFirmwareArchives(stagedFirmware)", "root.walkTopDown()",
