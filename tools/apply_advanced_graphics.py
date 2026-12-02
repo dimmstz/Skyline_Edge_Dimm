@@ -796,7 +796,7 @@ print("Applied Vulkan vendor detection: Qualcomm Adreno (0x5143), ARM Mali (0x13
 # Keep the existing nullable state getter, but only post concrete MainState instances.
 # This satisfies Android Lint's NullSafeMutableLiveData check without suppressing lint.
 edit("app/src/main/java/org/stratoemu/strato/MainViewModel.kt", [
-    ("        set(value) = _stateData.postValue(value)\\n",
-     "        set(value) { if (value != null) _stateData.postValue(value) }\\n")
+    ("        set(value) = _stateData.postValue(value)\n",
+     "        set(value) { if (value != null) _stateData.postValue(value) }\n")
 ])
 
