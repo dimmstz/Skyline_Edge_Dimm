@@ -768,14 +768,19 @@ edit("app/src/main/java/org/stratoemu/strato/preference/FirmwareImportPreference
             val task : () -> Unit = {
                 val messageToShow = try {
                     val version = FirmwareInstaller.install(context, uri)
-                    persistString(version)
-                    CoroutineScope(Dispatchers.Main).launch { notifyChanged() }
-                    R.string.import_firmware_success
+                    CoroutineScope(Dispatchers.Main).launch {
+                        persistString(version)
+                        notifyChanged()
+                        Snackbar.make((context as SettingsActivity).binding.root, R.string.import_firmware_success, Snackbar.LENGTH_LONG).show()
+                    }
+                    return@task
                 } catch (error : Exception) {
                     Log.e("FirmwareImport", "Transactional firmware installation failed", error)
-                    R.string.error
+                    CoroutineScope(Dispatchers.Main).launch {
+                        Snackbar.make((context as SettingsActivity).binding.root, R.string.error, Snackbar.LENGTH_LONG).show()
+                    }
+                    return@task
                 }
-                Snackbar.make((context as SettingsActivity).binding.root, messageToShow, Snackbar.LENGTH_LONG).show()
             }
 
             IndeterminateProgressDialogFragment.newInstance(context as SettingsActivity, R.string.import_firmware_in_progress, task)
