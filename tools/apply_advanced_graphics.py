@@ -35,21 +35,46 @@ def edit(relative: str, replacements: list[tuple[str, str]]) -> None:
     path.write_text(data, encoding="utf-8")
 
 # Release APKs must not carry Android's debuggable manifest flag.
-# The pinned upstream build.gradle currently sets it explicitly; patch exactly one
-# declaration and fail closed if upstream changes the expected source shape.
+# Upstream intentionally enables debugging for release, reldebug and debug builds.
+# Only the release build type is changed; development variants remain debuggable.
 gradle_file = root / "app/build.gradle"
 gradle_text = gradle_file.read_text(encoding="utf-8")
-debuggable_lines = list(re.finditer(r"(?m)^([ \t]*)debuggable\s+true\s*(?://.*)?$", gradle_text))
+
+build_types_match = re.search(r"(?m)^\s*buildTypes\s*\{", gradle_text)
+if not build_types_match:
+    raise SystemExit("Cannot locate android.buildTypes in pinned app/build.gradle")
+
+release_match = re.search(r"(?m)^\s*release\s*\{", gradle_text[build_types_match.end():])
+if not release_match:
+    raise SystemExit("Cannot locate release build type in pinned app/build.gradle")
+
+release_open = build_types_match.end() + release_match.end() - 1
+depth = 0
+release_close = None
+for index in range(release_open, len(gradle_text)):
+    if gradle_text[index] == "{":
+        depth += 1
+    elif gradle_text[index] == "}":
+        depth -= 1
+        if depth == 0:
+            release_close = index + 1
+            break
+if release_close is None:
+    raise SystemExit("Unbalanced release build type block in pinned app/build.gradle")
+
+release_block = gradle_text[release_open:release_close]
+debuggable_lines = list(re.finditer(r"(?m)^([ \t]*)debuggable\s+true\s*(?://.*)?$", release_block))
 if len(debuggable_lines) != 1:
     raise SystemExit(
-        "Expected exactly one explicit 'debuggable true' declaration in pinned app/build.gradle; "
+        "Expected exactly one 'debuggable true' declaration inside release build type; "
         f"found {len(debuggable_lines)}. Review upstream release configuration before continuing."
     )
-gradle_text = gradle_text[:debuggable_lines[0].start()] + \
+release_block = release_block[:debuggable_lines[0].start()] + \
     debuggable_lines[0].group(1) + "debuggable false" + \
-    gradle_text[debuggable_lines[0].end():]
+    release_block[debuggable_lines[0].end():]
+gradle_text = gradle_text[:release_open] + release_block + gradle_text[release_close:]
 gradle_file.write_text(gradle_text, encoding="utf-8")
-print("Forced Android release variant to debuggable=false.")
+print("Forced only the Android release variant to debuggable=false.")
 
 # Keep Strato's native Kotlin/JNI namespace intact; only change install identity.
 edit("app/build.gradle", [
