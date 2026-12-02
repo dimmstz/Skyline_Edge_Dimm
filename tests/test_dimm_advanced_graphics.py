@@ -269,6 +269,19 @@ if "Installed prod.keys are outdated for this firmware" not in firmware_installe
 if "failureMessage = error.message" not in firmware_preference:
     raise SystemExit("Firmware import must show the native validation error to the user")
 
+# Firmware scanning must read only NCA headers until the target archive is known.
+# This prevents every unrelated NCA from entering section decryption/key lookup.
+for required in (
+    "NCA headerNca{backing, keyStore, false, nullptr, true}",
+    "headerNca.header.programId != systemVersionProgramId",
+    "headerNca.header.programId < firstFontProgramId",
+    "NCA nca{backing, keyStore}",
+):
+    if required not in loader_jni:
+        raise SystemExit(f"Firmware header-only NCA scan missing: {required}")
+if loader_jni.count("NCA headerNca{backing, keyStore, false, nullptr, true}") != 2:
+    raise SystemExit("Both firmware-version and font scans must use header-only NCA parsing")
+
 # Both ROM metadata parsing and game launch must use the same seekable-FD
 # adapter, so SAF pipe/proxy descriptors from removable storage get a fallback.
 rom_file = read("app/src/main/java/org/stratoemu/strato/loader/RomFile.kt")
