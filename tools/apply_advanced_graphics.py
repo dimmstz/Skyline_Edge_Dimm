@@ -819,6 +819,9 @@ internal fun openSeekableRomDescriptor(context: Context, uri: Uri): ParcelFileDe
 ])
 
 edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
+    ("import org.stratoemu.strato.loader.RomFile\n",
+     "import org.stratoemu.strato.loader.RomFile\n"
+     "import org.stratoemu.strato.loader.openSeekableRomDescriptor\n"),
     ("""        @SuppressLint("Recycle")
         val romFd = contentResolver.openFileDescriptor(rom, "r")!!
 """,
