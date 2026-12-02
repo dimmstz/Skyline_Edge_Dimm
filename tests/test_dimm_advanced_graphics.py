@@ -228,6 +228,14 @@ if "get() = _stateData.value ?: MainState.Loading" not in main_view_model:
     raise SystemExit("MainViewModel LiveData getter must provide a non-null Loading fallback")
 if "MutableLiveData<MainState>(MainState.Loading)" not in main_view_model:
     raise SystemExit("MainViewModel LiveData must be initialized with a non-null Loading state")
+if "private var isLoadingRoms = false" not in main_view_model:
+    raise SystemExit("ROM scan must use a dedicated execution lock")
+if "if (isLoadingRoms)" not in main_view_model:
+    raise SystemExit("ROM scan must not be blocked by the initial Loading UI state")
+if "if (state == MainState.Loading)" in main_view_model:
+    raise SystemExit("Initial Loading UI state must not suppress the first ROM scan")
+if "finally {\n                isLoadingRoms = false" not in main_view_model:
+    raise SystemExit("ROM scan lock must be released after success, failure or cached load")
 
 if "if (value != null) _stateData.postValue(value)" in main_view_model:
     raise SystemExit("MainViewModel must not rely on nullable platform-type checks to satisfy LiveData lint")
