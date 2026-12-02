@@ -714,8 +714,8 @@ edit("app/src/main/java/org/stratoemu/strato/preference/FirmwareImportPreference
     ("""    private class Firmware(val valid : Boolean, val version : String)
 
     private val firmwarePath = File(context.getPublicFilesDir().canonicalPath + "/switch/nand/system/Contents/registered/")
-    private val keysPath = "\${context.filesDir.canonicalPath}/keys/"
-    private val fontsPath = "\${context.getPublicFilesDir().canonicalPath}/fonts/"
+    private val keysPath = "${context.filesDir.canonicalPath}/keys/"
+    private val fontsPath = "${context.getPublicFilesDir().canonicalPath}/fonts/"
 
     private val documentPicker = (context as ComponentActivity).registerForActivityResult(ActivityResultContracts.OpenDocument()) {
         it?.let { uri ->
@@ -725,7 +725,7 @@ edit("app/src/main/java/org/stratoemu/strato/preference/FirmwareImportPreference
                 return@registerForActivityResult
             }
 
-            val cacheFirmwareDir = File("\${context.cacheDir.path}/registered/")
+            val cacheFirmwareDir = File("${context.cacheDir.path}/registered/")
 
             val task : () -> Unit = {
                 var messageToShow : Int
@@ -761,7 +761,7 @@ edit("app/src/main/java/org/stratoemu/strato/preference/FirmwareImportPreference
         }
     }
 """,
-     """    private val keysPath = "\${context.filesDir.canonicalPath}/keys/"
+     """    private val keysPath = "${context.filesDir.canonicalPath}/keys/"
 
     private val documentPicker = (context as ComponentActivity).registerForActivityResult(ActivityResultContracts.OpenDocument()) {
         it?.let { uri ->
@@ -833,14 +833,14 @@ edit("app/src/main/java/org/stratoemu/strato/setup/FirmwareInstaller.kt", [
         val names = HashSet<String>()
         archives.forEach { source ->
             if (!names.add(source.name))
-                throw IOException("Firmware ZIP contains duplicate NCA filename: \${source.name}")
+                throw IOException("Firmware ZIP contains duplicate NCA filename: ${source.name}")
             if (source.parentFile != root) {
                 val destination = File(root, source.name)
                 if (!source.renameTo(destination)) {
                     try {
                         source.copyTo(destination, overwrite = false)
                         if (!source.delete())
-                            throw IOException("Unable to finish staging \${source.name}")
+                            throw IOException("Unable to finish staging ${source.name}")
                     } catch (error: Exception) {
                         destination.delete()
                         throw error
