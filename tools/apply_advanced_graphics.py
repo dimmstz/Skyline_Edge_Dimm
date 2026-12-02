@@ -885,9 +885,15 @@ edit("app/src/main/java/org/stratoemu/strato/setup/FirmwareInstaller.kt", [
 edit("app/src/main/cpp/loader_jni.cpp", [
     ("""    for (const auto &entry : systemArchives->Read()) {
         std::shared_ptr<skyline::vfs::Backing> backing{systemArchivesFileSystem->OpenFile(entry.name)};
+        auto nca{skyline::vfs::NCA(backing, keyStore)};
+
+        if (nca.header.programId == systemVersionProgramId && nca.romFs != nullptr) {
 """, """    try {
         for (const auto &entry : systemArchives->Read()) {
             std::shared_ptr<skyline::vfs::Backing> backing{systemArchivesFileSystem->OpenFile(entry.name)};
+            auto nca{skyline::vfs::NCA(backing, keyStore)};
+
+            if (nca.header.programId == systemVersionProgramId && nca.romFs != nullptr) {
 """),
     ("""    return env->NewStringUTF("");
 }
