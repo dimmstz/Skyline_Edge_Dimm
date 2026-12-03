@@ -36,7 +36,8 @@ assert "onScreenControlTransparency" not in app_settings
 for token in (
     "configureDisplay(autoHideSeconds: Int, startHidden: Boolean)",
     "alpha = if (visible) 1f else 0f",
-    "fun toggleControlsVisibility() = setControlsVisible(alpha <= 0f)",
+    "if (visible) isInvisible = false",
+    "fun toggleControlsVisibility()",
     "fun updateAutoHideDelay(autoHideSeconds: Int)",
     "refreshControlVisibility(event)",
     "MotionEvent.ACTION_UP",
