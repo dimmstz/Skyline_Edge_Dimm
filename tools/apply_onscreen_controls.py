@@ -203,6 +203,7 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "        super.onResume()\n",
      "    override fun onResume() {\n"
      "        super.onResume()\n"
+     "        binding.onScreenControllerView.globalOpacityPercent = appSettings.onScreenControlOpacity\n"
      "        binding.onScreenControllerView.updateAutoHideDelay(appSettings.onScreenControlAutoHideSeconds)\n"
      "        binding.onScreenControllerView.isInvisible = isControllerConnected()\n"),
     ("                R.id.menu_controls -> {\n"
