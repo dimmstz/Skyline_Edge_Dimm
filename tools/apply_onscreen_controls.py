@@ -224,9 +224,10 @@ edit("app/src/main/res/values/strings.xml", [
 ])
 
 edit("app/src/main/res/menu/emulation_menu.xml", [
-    ("        <item android:id=\"@+id/menu_controls\" android:title=\"@string/emulation_controls\" />\n",
-     "        <item android:id=\"@+id/menu_controls\" android:title=\"@string/emulation_controls\" />\n"
-     "        <item android:id=\"@+id/menu_controller_settings\" android:title=\"@string/menu_controller_settings\" />\n")
+    ("    </group>\\n    <item android:id=\\\"@+id/menu_exit\\\" android:title=\\\"@string/emulation_exit\\\" />",
+     "    </group>\\n"
+     "    <item android:id=\\\"@+id/menu_controller_settings\\\" android:title=\\\"@string/menu_controller_settings\\\" />\\n"
+     "    <item android:id=\\\"@+id/menu_exit\\\" android:title=\\\"@string/emulation_exit\\\" />")
 ])
 
 # Keep the requested terminology consistent in the controller page and add
