@@ -222,7 +222,7 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "                    binding.onScreenControllerView.setControlsVisible(selected.isChecked)\n"
      "                }\n"
      "                R.id.menu_controller_settings -> {\n"
-     "                    startActivity(Intent(this, org.stratoemu.strato.input.ControllerActivity::class.java).putExtra(\\\"index\\\", 0))\n"
+     "                    startActivity(Intent(this, org.stratoemu.strato.input.ControllerActivity::class.java).putExtra(\"index\", 0))\n"
      "                }\n")
 ])
 
@@ -232,10 +232,10 @@ edit("app/src/main/res/values/strings.xml", [
 ])
 
 edit("app/src/main/res/menu/emulation_menu.xml", [
-    ("    </group>\\n    <item android:id=\\\"@+id/menu_exit\\\" android:title=\\\"@string/emulation_exit\\\" />",
-     "    </group>\\n"
-     "    <item android:id=\\\"@+id/menu_controller_settings\\\" android:title=\\\"@string/menu_controller_settings\\\" />\\n"
-     "    <item android:id=\\\"@+id/menu_exit\\\" android:title=\\\"@string/emulation_exit\\\" />")
+    ("    </group>\n    <item android:id=\"@+id/menu_exit\" android:title=\"@string/emulation_exit\" />",
+     "    </group>\n"
+     "    <item android:id=\"@+id/menu_controller_settings\" android:title=\"@string/menu_controller_settings\" />\n"
+     "    <item android:id=\"@+id/menu_exit\" android:title=\"@string/emulation_exit\" />")
 ])
 
 # Keep the requested terminology consistent in the controller page and add
