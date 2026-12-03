@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static contract tests for Dimm's in-game on-screen controller options."""
+"""Static regression tests for Dimm's in-game on-screen controller settings."""
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -24,23 +24,52 @@ emulation_activity = read("app/src/main/java/org/stratoemu/strato/EmulationActiv
 strings = read("app/src/main/res/values/dimm_onscreen_controls.xml")
 menu = ET.parse(root / "app/src/main/res/menu/emulation_menu.xml").getroot()
 
-for key in ("onScreenControlTransparency", "onScreenControlHidden", "onScreenControlAutoHideSeconds"):
-    assert key in app_settings, f"Missing persistent preference: {key}"
+# Use the pre-existing persisted opacity preference. A second transparency
+# preference would compete with the advanced-settings slider.
+assert "onScreenControlOpacity" in app_settings
+assert "onScreenControlHidden" in app_settings
+assert "onScreenControlAutoHideSeconds" in app_settings
+assert "onScreenControlTransparency" not in app_settings
 
-for token in ("configureDisplay", "autoHideHandler", "refreshControlVisibility(event)", "MotionEvent.ACTION_UP", "setDuration(250L)"):
-    assert token in controller_view, f"Missing runtime visibility behavior: {token}"
+# A fully transparent View remains in the view hierarchy and can receive touch
+# events; INVISIBLE would prevent the touch-to-reveal path from ever running.
+for token in (
+    "configureDisplay(autoHideSeconds: Int, startHidden: Boolean)",
+    "alpha = if (startHidden) 0f else configuredOpacity",
+    "refreshControlVisibility(event)",
+    "MotionEvent.ACTION_DOWN",
+    "MotionEvent.ACTION_UP",
+    "autoHideHandler.postDelayed(autoHideRunnable, autoHideDelayMs)",
+    "autoHideHandler.removeCallbacks(autoHideRunnable)",
+):
+    if token not in controller_view:
+        raise SystemExit(f"Missing controller runtime behavior: {token}")
+assert "isInvisible = appSettings.onScreenControlHidden" not in emulation_activity
+assert "appSettings.onScreenControlHidden || isControllerConnected()" not in emulation_activity
 
-for token in ("showGlobalTransparencyDialog", "osc_hide_on_start", "osc_global_opacity", "osc_auto_hide"):
-    assert token in controller_activity, f"Missing controller settings UI: {token}"
+# The settings page controls the same opacity preference used by the renderer.
+for token in (
+    "showGlobalTransparencyDialog",
+    "100 - appSettings.onScreenControlOpacity",
+    "appSettings.onScreenControlOpacity = 100 - slider.progress",
+    "osc_hide_on_start",
+    "osc_auto_hide",
+):
+    if token not in controller_activity:
+        raise SystemExit(f"Missing controller settings UI/binding: {token}")
 
-assert "onScreenControlTransparency" in emulation_activity
+assert "onScreenControlOpacity" in emulation_activity
 assert "onScreenControlAutoHideSeconds" in emulation_activity
-assert "onScreenControlHidden || isControllerConnected()" in emulation_activity
+assert "configureDisplay(appSettings.onScreenControlAutoHideSeconds, appSettings.onScreenControlHidden)" in emulation_activity
+assert "isInvisible = isControllerConnected()" in emulation_activity
 assert "menu_controller_settings" in emulation_activity
-assert emulation_activity.count("override fun onResume()") == 1, "EmulationActivity must keep a single onResume callback"
+assert emulation_activity.count("override fun onResume()") == 1
 
-menu_ids = {item.attrib.get("{http://schemas.android.com/apk/res/android}id") for item in menu.iter("item")}
-assert "@+id/menu_controller_settings" in menu_ids, "Drawer shortcut to controller settings is missing"
+menu_ids = {
+    item.attrib.get("{http://schemas.android.com/apk/res/android}id")
+    for item in menu.iter("item")
+}
+assert "@+id/menu_controller_settings" in menu_ids
 
 for key in (
     "menu_controller_settings", "osc_hide_on_start", "osc_hide_on_start_desc",
@@ -48,5 +77,6 @@ for key in (
     "osc_auto_hide_off", "osc_auto_hide_seconds",
 ):
     assert f'name="{key}"' in strings, f"Missing localized resource: {key}"
+assert "botão flutuante" not in strings.lower()
 
-print("On-screen controller settings verified: persistent opacity, start-hidden, inactivity auto-hide, touch-to-reveal and in-game drawer navigation.")
+print("PASS: controller preferences share one opacity setting; hidden overlay remains touch-reachable; auto-hide and drawer navigation are wired.")
