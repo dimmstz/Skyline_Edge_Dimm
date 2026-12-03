@@ -34,6 +34,7 @@ assert "onScreenControlTransparency" not in app_settings
 # The overlay is hidden with alpha rather than INVISIBLE, so the existing floating
 # toggle remains available and touch hit-testing is preserved.
 for token in (
+    "private val autoHideHandler = Handler(Looper.getMainLooper())",
     "configureDisplay(autoHideSeconds: Int, startHidden: Boolean)",
     "alpha = if (visible) 1f else 0f",
     "if (visibility == View.GONE) return",
