@@ -203,6 +203,8 @@ edit("app/src/main/java/org/stratoemu/strato/input/ControllerActivity.kt", [
 # Apply the selected opacity and auto-hide delay to the live overlay, and expose
 # controller settings in the in-game navigation drawer.
 edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
+    ("import kotlinx.coroutines.launch\n", "import kotlinx.coroutines.launch\nimport kotlinx.coroutines.withContext\n"),
+
     ("            vibrator = builtinVibrator\n"
      "            controllerType = inputHandler.getFirstControllerType()\n",
      "            vibrator = builtinVibrator\n"
@@ -335,15 +337,19 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {\n"
      "                kotlinx.coroutines.delay(500)\n"
      "                while (true) {\n"
-     "                    updatePerformanceStatistics()\n"
-     "                    val telemetry = performanceOverlayMonitor.sample(\n"
-     "                        emulationSettings.perfStatsCpu,\n"
-     "                        emulationSettings.perfStatsGpu,\n"
-     "                        emulationSettings.perfStatsMemory\n"
-     "                    )\n"
-     "                    binding.perfStats.text = buildString {\n"
-     "                        append(\"$fps FPS\")\n"
-     "                        if (telemetry.isNotEmpty()) append('\\n').append(telemetry)\n"
+     "                    if (!binding.perfStats.isGone) {\n"
+     "                        updatePerformanceStatistics()\n"
+     "                        val telemetry = withContext(Dispatchers.IO) {\n"
+     "                            performanceOverlayMonitor.sample(\n"
+     "                                emulationSettings.perfStatsCpu,\n"
+     "                                emulationSettings.perfStatsGpu,\n"
+     "                                emulationSettings.perfStatsMemory\n"
+     "                            )\n"
+     "                        }\n"
+     "                        binding.perfStats.text = buildString {\n"
+     "                            append(\"$fps FPS\")\n"
+     "                            if (telemetry.isNotEmpty()) append('\\n').append(telemetry)\n"
+     "                        }\n"
      "                    }\n"
      "                    kotlinx.coroutines.delay(1000)\n"
      "                }\n"
