@@ -67,6 +67,10 @@ assert "onScreenControlOpacity" in emulation_activity
 assert "onScreenControlAutoHideSeconds" in emulation_activity
 assert "updateAutoHideDelay(appSettings.onScreenControlAutoHideSeconds)" in emulation_activity
 assert "globalOpacityPercent = appSettings.onScreenControlOpacity" in emulation_activity
+assert "hapticFeedback = appSettings.onScreenControl && appSettings.onScreenControlFeedback" in emulation_activity
+assert "recenterSticks = appSettings.onScreenControlRecenterSticks" in emulation_activity
+assert "stickRegions = appSettings.onScreenControlUseStickRegions" in emulation_activity
+assert "binding.onScreenControllerToggle.isGone = binding.onScreenControllerView.isGone" in emulation_activity
 assert "isInvisible = isControllerConnected()" in emulation_activity
 assert "toggleControlsVisibility()" in emulation_activity
 assert "setControlsVisible(selected.isChecked)" in emulation_activity
