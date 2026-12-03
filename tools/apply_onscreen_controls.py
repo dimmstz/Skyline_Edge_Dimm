@@ -184,13 +184,12 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "            controllerType = inputHandler.getFirstControllerType()\n"),
     ("        binding.onScreenControllerView.isInvisible = isControllerConnected()\n",
      "        binding.onScreenControllerView.isInvisible = appSettings.onScreenControlHidden || isControllerConnected()\n"),
-    ("    private fun setupEmulationMenu() {\n",
+    ("    override fun onResume() {\n"
+     "        super.onResume()\n",
      "    override fun onResume() {\n"
      "        super.onResume()\n"
      "        binding.onScreenControllerView.configureDisplay(appSettings.onScreenControlTransparency, appSettings.onScreenControlAutoHideSeconds)\n"
-     "        binding.onScreenControllerView.isInvisible = appSettings.onScreenControlHidden || isControllerConnected()\n"
-     "    }\n\n"
-     "    private fun setupEmulationMenu() {\n"),
+     "        binding.onScreenControllerView.isInvisible = appSettings.onScreenControlHidden || isControllerConnected()\n"),
     ("                R.id.menu_controls -> {\n"
      "                    selected.isChecked = !selected.isChecked\n"
      "                    binding.onScreenControllerView.isInvisible = !selected.isChecked\n"
