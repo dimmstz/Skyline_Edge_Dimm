@@ -75,6 +75,10 @@ menu_ids = {
     for item in menu.iter("item")
 }
 assert "@+id/menu_controller_settings" in menu_ids
+assert all(
+    item.attrib.get("{http://schemas.android.com/apk/res/android}id") != "@+id/menu_controller_settings"
+    for group in menu.iter("group") for item in group.iter("item")
+), "Controller settings must not be checkable with gameplay toggles"
 
 for key in (
     "menu_controller_settings", "osc_hide_on_start", "osc_hide_on_start_desc",
