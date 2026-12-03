@@ -40,21 +40,27 @@ edit("app/src/main/java/org/stratoemu/strato/input/onscreen/OnScreenControllerVi
      "import android.os.Looper\n"),
     ("    private val joystickAnimators = mutableMapOf<JoystickButton, Animator?>()\n",
      "    private val joystickAnimators = mutableMapOf<JoystickButton, Animator?>()\n"
-     "    private val autoHideHandler = Handler(Looper.getMainLooper())\n"
-     "    private var configuredOpacity = 1f\n"
      "    private var autoHideDelayMs = 0L\n"
-     "    private val autoHideRunnable = Runnable {\n"
-     "        animate().alpha(0f).setDuration(250L).start()\n"
-     "    }\n"
+     "    private val autoHideRunnable = Runnable { setControlsVisible(false) }\n"
      "\n"
      "    fun configureDisplay(autoHideSeconds: Int, startHidden: Boolean) {\n"
-     "        configuredOpacity = 1f\n"
      "        autoHideDelayMs = autoHideSeconds.coerceAtLeast(0) * 1000L\n"
+     "        setControlsVisible(!startHidden)\n"
+     "    }\n"
+     "\n"
+     "    fun updateAutoHideDelay(autoHideSeconds: Int) {\n"
+     "        autoHideDelayMs = autoHideSeconds.coerceAtLeast(0) * 1000L\n"
+     "        if (alpha > 0f) scheduleAutoHide() else autoHideHandler.removeCallbacks(autoHideRunnable)\n"
+     "    }\n"
+     "\n"
+     "    fun setControlsVisible(visible: Boolean) {\n"
      "        autoHideHandler.removeCallbacks(autoHideRunnable)\n"
      "        animate().cancel()\n"
-     "        alpha = if (startHidden) 0f else configuredOpacity\n"
-     "        scheduleAutoHide()\n"
+     "        alpha = if (visible) 1f else 0f\n"
+     "        if (visible) scheduleAutoHide()\n"
      "    }\n"
+     "\n"
+     "    fun toggleControlsVisibility() = setControlsVisible(alpha <= 0f)\n"
      "\n"
      "    private fun scheduleAutoHide() {\n"
      "        autoHideHandler.removeCallbacks(autoHideRunnable)\n"
@@ -63,9 +69,7 @@ edit("app/src/main/java/org/stratoemu/strato/input/onscreen/OnScreenControllerVi
      "    }\n"
      "\n"
      "    private fun refreshControlVisibility(event: MotionEvent) {\n"
-     "        autoHideHandler.removeCallbacks(autoHideRunnable)\n"
-     "        if (alpha < configuredOpacity)\n"
-     "            animate().alpha(configuredOpacity).setDuration(120L).start()\n"
+     "        if (alpha <= 0f) setControlsVisible(true)\n"
      "        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL)\n"
      "            scheduleAutoHide()\n"
      "    }\n"
@@ -197,11 +201,11 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "        super.onResume()\n",
      "    override fun onResume() {\n"
      "        super.onResume()\n"
-     "        binding.onScreenControllerView.configureDisplay(appSettings.onScreenControlAutoHideSeconds, appSettings.onScreenControlHidden)\n"
-     "        binding.onScreenControllerView.isInvisible = isControllerConnected()\n"),
+     "        binding.onScreenControllerView.updateAutoHideDelay(appSettings.onScreenControlAutoHideSeconds)\n"
+     "        if (isControllerConnected()) binding.onScreenControllerView.isInvisible = true\n"),
     ("                R.id.menu_controls -> {\n"
      "                    selected.isChecked = !selected.isChecked\n"
-     "                    binding.onScreenControllerView.isInvisible = !selected.isChecked\n"
+     "                    binding.onScreenControllerView.setControlsVisible(selected.isChecked)\n"
      "                }\n",
      "                R.id.menu_controls -> {\n"
      "                    selected.isChecked = !selected.isChecked\n"
@@ -232,7 +236,7 @@ resources.write_text("""<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="menu_controller_settings">Configurações do controle</string>
     <string name="osc_hide_on_start">Esconder controle ao iniciar</string>
-    <string name="osc_hide_on_start_desc">Inicia o jogo com os controles ocultos. Toque na área dos controles para exibi-los novamente.</string>
+    <string name="osc_hide_on_start_desc">Inicia o jogo com os controles ocultos. Use o botão flutuante para exibi-los novamente.</string>
     <string name="osc_global_opacity">Transparência dos controles</string>
     <string name="osc_transparency_percent">%1$d%%</string>
     <string name="osc_auto_hide">Tempo para esconder automaticamente</string>
