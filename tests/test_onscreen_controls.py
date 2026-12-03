@@ -47,6 +47,7 @@ for token in (
     if token not in controller_view:
         raise SystemExit(f"Missing controller runtime behavior: {token}")
 assert "isInvisible = appSettings.onScreenControlHidden" not in emulation_activity
+assert "isInvisible" not in controller_view, "Controller view must not depend on an unimported visibility extension"
 assert controller_view.count("refreshControlVisibility(event)") == 2, "Only handled virtual-control touches should reveal/reset the overlay"
 assert "appSettings.onScreenControlHidden || isControllerConnected()" not in emulation_activity
 assert "onScreenControllerView.isInvisible = !binding.onScreenControllerView.isInvisible" not in emulation_activity
