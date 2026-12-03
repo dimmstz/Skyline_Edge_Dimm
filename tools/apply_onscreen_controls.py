@@ -204,7 +204,7 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "    override fun onResume() {\n"
      "        super.onResume()\n"
      "        binding.onScreenControllerView.updateAutoHideDelay(appSettings.onScreenControlAutoHideSeconds)\n"
-     "        if (isControllerConnected()) binding.onScreenControllerView.isInvisible = true\n"),
+     "        binding.onScreenControllerView.isInvisible = isControllerConnected()\n"),
     ("                R.id.menu_controls -> {\n"
      "                    selected.isChecked = !selected.isChecked\n"
      "                    binding.onScreenControllerView.setControlsVisible(selected.isChecked)\n"
