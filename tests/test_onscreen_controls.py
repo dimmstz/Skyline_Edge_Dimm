@@ -24,16 +24,16 @@ emulation_activity = read("app/src/main/java/org/stratoemu/strato/EmulationActiv
 strings = read("app/src/main/res/values/dimm_onscreen_controls.xml")
 menu = ET.parse(root / "app/src/main/res/menu/emulation_menu.xml").getroot()
 
-for key in ("onScreenControlOpacity", "onScreenControlHidden", "onScreenControlAutoHideSeconds"):
+for key in ("onScreenControlTransparency", "onScreenControlHidden", "onScreenControlAutoHideSeconds"):
     assert key in app_settings, f"Missing persistent preference: {key}"
 
 for token in ("configureDisplay", "autoHideHandler", "refreshControlVisibility", "setDuration(250L)"):
     assert token in controller_view, f"Missing runtime visibility behavior: {token}"
 
-for token in ("showGlobalOpacityDialog", "osc_hide_on_start", "osc_global_opacity", "osc_auto_hide"):
+for token in ("showGlobalTransparencyDialog", "osc_hide_on_start", "osc_global_opacity", "osc_auto_hide"):
     assert token in controller_activity, f"Missing controller settings UI: {token}"
 
-assert "onScreenControlOpacity" in emulation_activity
+assert "onScreenControlTransparency" in emulation_activity
 assert "onScreenControlAutoHideSeconds" in emulation_activity
 assert "onScreenControlHidden || isControllerConnected()" in emulation_activity
 assert "menu_controller_settings" in emulation_activity
@@ -43,7 +43,7 @@ assert "@+id/menu_controller_settings" in menu_ids, "Drawer shortcut to controll
 
 for key in (
     "menu_controller_settings", "osc_hide_on_start", "osc_hide_on_start_desc",
-    "osc_global_opacity", "osc_opacity_percent", "osc_auto_hide",
+    "osc_global_opacity", "osc_transparency_percent", "osc_auto_hide",
     "osc_auto_hide_off", "osc_auto_hide_seconds",
 ):
     assert f'name="{key}"' in strings, f"Missing localized resource: {key}"
