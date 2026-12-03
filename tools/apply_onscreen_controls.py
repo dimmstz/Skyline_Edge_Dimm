@@ -207,14 +207,14 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "        binding.onScreenControllerView.isInvisible = isControllerConnected()\n"),
     ("                R.id.menu_controls -> {\n"
      "                    selected.isChecked = !selected.isChecked\n"
-     "                    binding.onScreenControllerView.setControlsVisible(selected.isChecked)\n"
+     "                    binding.onScreenControllerView.isInvisible = !selected.isChecked\n"
      "                }\n",
      "                R.id.menu_controls -> {\n"
      "                    selected.isChecked = !selected.isChecked\n"
-     "                    binding.onScreenControllerView.isInvisible = !selected.isChecked\n"
+     "                    binding.onScreenControllerView.setControlsVisible(selected.isChecked)\n"
      "                }\n"
      "                R.id.menu_controller_settings -> {\n"
-     "                    startActivity(Intent(this, org.stratoemu.strato.input.ControllerActivity::class.java).putExtra(\"index\", 0))\n"
+     "                    startActivity(Intent(this, org.stratoemu.strato.input.ControllerActivity::class.java).putExtra(\\\"index\\\", 0))\n"
      "                }\n")
 ])
 
