@@ -35,6 +35,7 @@ assert "onScreenControlTransparency" not in app_settings
 # events; INVISIBLE would prevent the touch-to-reveal path from ever running.
 for token in (
     "configureDisplay(autoHideSeconds: Int, startHidden: Boolean)",
+    "configuredOpacity = 1f",
     "alpha = if (startHidden) 0f else configuredOpacity",
     "refreshControlVisibility(event)",
     "MotionEvent.ACTION_UP",
