@@ -22,6 +22,9 @@ controller_view = read("app/src/main/java/org/stratoemu/strato/input/onscreen/On
 controller_activity = read("app/src/main/java/org/stratoemu/strato/input/ControllerActivity.kt")
 emulation_activity = read("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt")
 strings = read("app/src/main/res/values/dimm_onscreen_controls.xml")
+performance_monitor = read("app/src/main/java/org/stratoemu/strato/PerformanceOverlayMonitor.kt")
+emulation_settings = read("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt")
+performance_preferences = ET.parse(root / "app/src/main/res/xml/emulation_preferences.xml").getroot()
 menu = ET.parse(root / "app/src/main/res/menu/emulation_menu.xml").getroot()
 
 # Use the pre-existing persisted opacity preference. A second transparency
@@ -99,4 +102,31 @@ for key in (
     assert f'name="{key}"' in strings, f"Missing localized resource: {key}"
 assert "botão flutuante" in strings.lower()
 
-print("PASS: controller preferences share one opacity setting; hidden overlay remains toggle/touch reachable; auto-hide and drawer navigation are wired.")
+# Telemetry must use measured counters and expose unavailable GPU readings honestly.
+for token in (
+    'File("/proc/stat")',
+    "Process.getElapsedCpuTime()",
+    "Debug.getMemoryInfo(processMemory)",
+    "ActivityManager.MemoryInfo()",
+    'File("/sys/class/kgsl/kgsl-3d0/gpubusy")',
+    "GPU N/D (contador indisponível)",
+    "busyDelta > totalDelta",
+):
+    assert token in performance_monitor, f"Missing real telemetry guard/source: {token}"
+assert "gpu_busy_percentage" in performance_monitor
+assert "gpu_frequency" not in performance_monitor.lower()
+for token in ("perfStatsCpu", "perfStatsGpu", "perfStatsMemory"):
+    assert token in emulation_settings, f"Missing persisted telemetry setting: {token}"
+assert "performanceOverlayMonitor.sample(" in emulation_activity
+assert "emulationSettings.perfStatsCpu" in emulation_activity
+assert "emulationSettings.perfStatsGpu" in emulation_activity
+assert "emulationSettings.perfStatsMemory" in emulation_activity
+preference_keys = {
+    item.attrib.get("{http://schemas.android.com/apk/res-auto}key")
+    for item in performance_preferences.iter()
+}
+assert {"perf_stats_cpu", "perf_stats_gpu", "perf_stats_memory"}.issubset(preference_keys)
+for key in ("perf_stats_cpu", "perf_stats_gpu", "perf_stats_memory"):
+    assert f'name="{key}"' in strings, f"Missing localized telemetry resource: {key}"
+
+print("PASS: controller settings and measured CPU/GPU/memory telemetry are wired; inaccessible GPU counters remain N/D.")
