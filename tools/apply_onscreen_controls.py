@@ -62,7 +62,7 @@ edit("app/src/main/java/org/stratoemu/strato/input/onscreen/OnScreenControllerVi
      "    }\n"
      "\n"
      "    fun toggleControlsVisibility() {\n"
-     "        if (isInvisible) {\n"
+     "        if (visibility != View.VISIBLE) {\n"
      "            setControlsVisible(true)\n"
      "        } else {\n"
      "            setControlsVisible(alpha <= 0f)\n"
