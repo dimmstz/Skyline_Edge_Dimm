@@ -78,8 +78,18 @@ edit("app/src/main/java/org/stratoemu/strato/input/onscreen/OnScreenControllerVi
     ("    private val playingTouchHandler = OnTouchListener { _, event ->\n"
      "        var handled = false\n",
      "    private val playingTouchHandler = OnTouchListener { _, event ->\n"
-     "        refreshControlVisibility(event)\n"
-     "        var handled = false\n")
+     "        var handled = false\n"),
+    ("        if (handled) {\n"
+     "            invalidate()\n"
+     "            return@OnTouchListener true\n"
+     "        }\n",
+     "        if (handled) {\n"
+     "            refreshControlVisibility(event)\n"
+     "            invalidate()\n"
+     "            return@OnTouchListener true\n"
+     "        }\n"),
+    ("        handled.also { if (it) invalidate() }\n",
+     "        handled.also { if (it) { refreshControlVisibility(event); invalidate() } }\n")
 ])
 
 # Add the settings directly to Controller #1's on-screen controls section.
