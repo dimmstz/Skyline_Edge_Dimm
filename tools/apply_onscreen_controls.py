@@ -275,36 +275,51 @@ resources.write_text("""<?xml version="1.0" encoding="utf-8"?>
 # Add real, permission-aware runtime telemetry to the existing in-game performance overlay.
 edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
     ("    var perfStats by sharedPreferences(context, true, prefName = prefName)\n",
-     "    var perfStats by sharedPreferences(context, false, prefName = prefName)\n"
+     "    var perfStats by sharedPreferences(context, true, prefName = prefName)\n"
      "    var perfStatsCpu by sharedPreferences(context, true, prefName = prefName)\n"
      "    var perfStatsGpu by sharedPreferences(context, true, prefName = prefName)\n"
      "    var perfStatsMemory by sharedPreferences(context, true, prefName = prefName)\n")
 ])
 
-edit("app/src/main/res/xml/emulation_preferences.xml", [
-    ("            app:key=\"perf_stats\"\n"
-     "            app:title=\"@string/perf_stats\" />\n",
-     "            app:key=\"perf_stats\"\n"
-     "            app:title=\"@string/perf_stats\" />\n"
-     "        <SwitchPreferenceCompat\n"
-     "            android:defaultValue=\"true\"\n"
-     "            android:dependency=\"perf_stats\"\n"
-     "            android:summary=\"@string/perf_stats_cpu_desc\"\n"
-     "            app:key=\"perf_stats_cpu\"\n"
-     "            app:title=\"@string/perf_stats_cpu\" />\n"
-     "        <SwitchPreferenceCompat\n"
-     "            android:defaultValue=\"true\"\n"
-     "            android:dependency=\"perf_stats\"\n"
-     "            android:summary=\"@string/perf_stats_gpu_desc\"\n"
-     "            app:key=\"perf_stats_gpu\"\n"
-     "            app:title=\"@string/perf_stats_gpu\" />\n"
-     "        <SwitchPreferenceCompat\n"
-     "            android:defaultValue=\"true\"\n"
-     "            android:dependency=\"perf_stats\"\n"
-     "            android:summary=\"@string/perf_stats_memory_desc\"\n"
-     "            app:key=\"perf_stats_memory\"\n"
-     "            app:title=\"@string/perf_stats_memory\" />\n")
-])
+# The graphics patch reorganizes this XML with ElementTree, so do not depend on
+# whitespace-sensitive text anchors here. Insert telemetry preferences structurally.
+preferences_path = root / "app/src/main/res/xml/emulation_preferences.xml"
+ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+ET.register_namespace("app", "http://schemas.android.com/apk/res-auto")
+preferences_tree = ET.parse(preferences_path)
+preferences_root = preferences_tree.getroot()
+ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
+APP_NS = "{http://schemas.android.com/apk/res-auto}"
+perf_nodes = [node for node in preferences_root.iter()
+              if node.get(APP_NS + "key") == "perf_stats"]
+if len(perf_nodes) != 1:
+    raise SystemExit(f"Expected exactly one perf_stats preference, found {len(perf_nodes)}")
+perf_node = perf_nodes[0]
+parent = next((node for node in preferences_root.iter() if perf_node in list(node)), None)
+if parent is None:
+    raise SystemExit("Cannot locate parent category for perf_stats preference")
+telemetry_preferences = (
+    ("perf_stats_cpu", "@string/perf_stats_cpu", "@string/perf_stats_cpu_desc"),
+    ("perf_stats_gpu", "@string/perf_stats_gpu", "@string/perf_stats_gpu_desc"),
+    ("perf_stats_memory", "@string/perf_stats_memory", "@string/perf_stats_memory_desc"),
+)
+existing_keys = {node.get(APP_NS + "key") for node in preferences_root.iter()}
+for key, title, summary in telemetry_preferences:
+    if key in existing_keys:
+        raise SystemExit(f"Refusing to duplicate preference: {key}")
+insert_at = list(parent).index(perf_node) + 1
+for key, title, summary in telemetry_preferences:
+    preference = ET.Element("SwitchPreferenceCompat", {
+        ANDROID_NS + "defaultValue": "true",
+        ANDROID_NS + "dependency": "perf_stats",
+        ANDROID_NS + "summary": summary,
+        APP_NS + "key": key,
+        APP_NS + "title": title,
+    })
+    parent.insert(insert_at, preference)
+    insert_at += 1
+ET.indent(preferences_tree, space="    ")
+preferences_tree.write(preferences_path, encoding="utf-8", xml_declaration=True)
 
 edit("app/src/main/java/org/stratoemu/strato/settings/GlobalSettingsFragment.kt", [
     ("    private val graphicsKeys = setOf(\"perf_stats\", \"max_refresh_rate\", \"orientation\", \"aspect_ratio\", \"resolution_scale\",\n",
