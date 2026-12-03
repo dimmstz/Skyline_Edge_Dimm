@@ -35,7 +35,7 @@ assert "onScreenControlTransparency" not in app_settings
 # toggle remains available and touch hit-testing is preserved.
 for token in (
     "private val autoHideHandler = Handler(Looper.getMainLooper())",
-    "configureDisplay(autoHideSeconds: Int, startHidden: Boolean)",
+    "visibility = View.VISIBLE",\n    "alpha = if (startHidden) 0f else 1f",\n    "configureDisplay(autoHideSeconds: Int, startHidden: Boolean)",
     "alpha = if (visible) 1f else 0f",
     "if (visibility == View.GONE) return",
     "if (visible) visibility = View.VISIBLE",
