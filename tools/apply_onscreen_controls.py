@@ -210,9 +210,16 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "        super.onResume()\n",
      "    override fun onResume() {\n"
      "        super.onResume()\n"
-     "        binding.onScreenControllerView.globalOpacityPercent = appSettings.onScreenControlOpacity\n"
-     "        binding.onScreenControllerView.updateAutoHideDelay(appSettings.onScreenControlAutoHideSeconds)\n"
-     "        binding.onScreenControllerView.isInvisible = isControllerConnected()\n"),
+     "        binding.onScreenControllerView.apply {\n"
+     "            isGone = controllerType == ControllerType.None || !appSettings.onScreenControl\n"
+     "            hapticFeedback = appSettings.onScreenControl && appSettings.onScreenControlFeedback\n"
+     "            recenterSticks = appSettings.onScreenControlRecenterSticks\n"
+     "            stickRegions = appSettings.onScreenControlUseStickRegions\n"
+     "            globalOpacityPercent = appSettings.onScreenControlOpacity\n"
+     "            updateAutoHideDelay(appSettings.onScreenControlAutoHideSeconds)\n"
+     "            isInvisible = isControllerConnected()\n"
+     "        }\n"
+     "        binding.onScreenControllerToggle.isGone = binding.onScreenControllerView.isGone\n"),
     ("                R.id.menu_controls -> {\n"
      "                    selected.isChecked = !selected.isChecked\n"
      "                    binding.onScreenControllerView.isInvisible = !selected.isChecked\n"
