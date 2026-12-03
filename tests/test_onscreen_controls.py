@@ -37,6 +37,7 @@ assert "onScreenControlTransparency" in emulation_activity
 assert "onScreenControlAutoHideSeconds" in emulation_activity
 assert "onScreenControlHidden || isControllerConnected()" in emulation_activity
 assert "menu_controller_settings" in emulation_activity
+assert emulation_activity.count("override fun onResume()") == 1, "EmulationActivity must keep a single onResume callback"
 
 menu_ids = {item.attrib.get("{http://schemas.android.com/apk/res/android}id") for item in menu.iter("item")}
 assert "@+id/menu_controller_settings" in menu_ids, "Drawer shortcut to controller settings is missing"
