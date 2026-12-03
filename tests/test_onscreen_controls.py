@@ -36,7 +36,9 @@ assert "onScreenControlTransparency" not in app_settings
 for token in (
     "configureDisplay(autoHideSeconds: Int, startHidden: Boolean)",
     "configuredOpacity = 1f",
-    "alpha = if (startHidden) 0f else configuredOpacity",
+    "alpha = if (visible) 1f else 0f",
+    "fun toggleControlsVisibility() = setControlsVisible(alpha <= 0f)",
+    "fun updateAutoHideDelay(autoHideSeconds: Int)",
     "refreshControlVisibility(event)",
     "MotionEvent.ACTION_UP",
     "autoHideHandler.postDelayed(autoHideRunnable, autoHideDelayMs)",
@@ -47,6 +49,7 @@ for token in (
 assert "isInvisible = appSettings.onScreenControlHidden" not in emulation_activity
 assert controller_view.count("refreshControlVisibility(event)") == 2, "Only handled virtual-control touches should reveal/reset the overlay"
 assert "appSettings.onScreenControlHidden || isControllerConnected()" not in emulation_activity
+assert "onScreenControllerView.isInvisible = !binding.onScreenControllerView.isInvisible" not in emulation_activity
 
 # The settings page controls the same opacity preference used by the renderer.
 for token in (
@@ -61,8 +64,10 @@ for token in (
 
 assert "onScreenControlOpacity" in emulation_activity
 assert "onScreenControlAutoHideSeconds" in emulation_activity
-assert "configureDisplay(appSettings.onScreenControlAutoHideSeconds, appSettings.onScreenControlHidden)" in emulation_activity
+assert "updateAutoHideDelay(appSettings.onScreenControlAutoHideSeconds)" in emulation_activity
 assert "isInvisible = isControllerConnected()" in emulation_activity
+assert "toggleControlsVisibility()" in emulation_activity
+assert "setControlsVisible(selected.isChecked)" in emulation_activity
 assert "menu_controller_settings" in emulation_activity
 assert emulation_activity.count("override fun onResume()") == 1
 
@@ -78,6 +83,6 @@ for key in (
     "osc_auto_hide_off", "osc_auto_hide_seconds",
 ):
     assert f'name="{key}"' in strings, f"Missing localized resource: {key}"
-assert "botão flutuante" not in strings.lower()
+assert "botão flutuante" in strings.lower()
 
 print("PASS: controller preferences share one opacity setting; hidden overlay remains touch-reachable; auto-hide and drawer navigation are wired.")
