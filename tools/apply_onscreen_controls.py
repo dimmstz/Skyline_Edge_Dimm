@@ -393,7 +393,7 @@ internal class PerformanceOverlayMonitor(context: Context) {
             } ?: return@runCatching null
             val values = fields.drop(1).map { it.toLong() }
             if (values.size < 4) return@runCatching null
-            val current = CpuTicks(values.sum(), values[3] + (values.getOrNull(4) ?: 0L))
+            val current = CpuTicks(values.take(8).sum(), values[3] + (values.getOrNull(4) ?: 0L))
             val old = previousCpu
             previousCpu = current
             if (old == null) null else {
@@ -439,7 +439,7 @@ internal class PerformanceOverlayMonitor(context: Context) {
         runCatching {
             if (kgsl.canRead()) {
                 val values = kgsl.readText().trim().split(Regex("\\\\s+")).map { it.toLong() }
-                if (values.size >= 2) counterPairs += values[0] to values[1]
+                if (values.size >= 2) counterPairs.add(Pair(values[0], values[1]))
             }
         }
         runCatching {
@@ -449,7 +449,7 @@ internal class PerformanceOverlayMonitor(context: Context) {
                     val busy = File(directory, "busy_time")
                     val total = File(directory, "total_time")
                     if (busy.canRead() && total.canRead())
-                        counterPairs += busy.readText().trim().toLong() to total.readText().trim().toLong()
+                        counterPairs.add(Pair(busy.readText().trim().toLong(), total.readText().trim().toLong()))
                 }
         }
         val current = counterPairs.firstOrNull() ?: return null
