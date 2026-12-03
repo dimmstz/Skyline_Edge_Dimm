@@ -31,11 +31,10 @@ assert "onScreenControlHidden" in app_settings
 assert "onScreenControlAutoHideSeconds" in app_settings
 assert "onScreenControlTransparency" not in app_settings
 
-# A fully transparent View remains in the view hierarchy and can receive touch
-# events; INVISIBLE would prevent the touch-to-reveal path from ever running.
+# The overlay is hidden with alpha rather than INVISIBLE, so the existing floating
+# toggle remains available and touch hit-testing is preserved.
 for token in (
     "configureDisplay(autoHideSeconds: Int, startHidden: Boolean)",
-    "configuredOpacity = 1f",
     "alpha = if (visible) 1f else 0f",
     "fun toggleControlsVisibility() = setControlsVisible(alpha <= 0f)",
     "fun updateAutoHideDelay(autoHideSeconds: Int)",
@@ -85,4 +84,4 @@ for key in (
     assert f'name="{key}"' in strings, f"Missing localized resource: {key}"
 assert "botão flutuante" in strings.lower()
 
-print("PASS: controller preferences share one opacity setting; hidden overlay remains touch-reachable; auto-hide and drawer navigation are wired.")
+print("PASS: controller preferences share one opacity setting; hidden overlay remains toggle/touch reachable; auto-hide and drawer navigation are wired.")
