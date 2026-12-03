@@ -27,7 +27,7 @@ def edit(relative: str, replacements: list[tuple[str, str]]) -> None:
 edit("app/src/main/java/org/stratoemu/strato/settings/AppSettings.kt", [
     ("    var onScreenControlUseStickRegions by sharedPreferences(context, false)\n",
      "    var onScreenControlUseStickRegions by sharedPreferences(context, false)\n"
-     "    var onScreenControlOpacity by sharedPreferences(context, 75)\n"
+     "    var onScreenControlTransparency by sharedPreferences(context, 25)\n"
      "    var onScreenControlHidden by sharedPreferences(context, false)\n"
      "    var onScreenControlAutoHideSeconds by sharedPreferences(context, 0)\n")
 ])
@@ -49,7 +49,7 @@ edit("app/src/main/java/org/stratoemu/strato/input/onscreen/OnScreenControllerVi
      "    }\n"
      "\n"
      "    fun configureDisplay(opacityPercent: Int, autoHideSeconds: Int) {\n"
-     "        configuredOpacity = opacityPercent.coerceIn(0, 100) / 100f\n"
+     "        configuredOpacity = (100 - opacityPercent.coerceIn(0, 100)) / 100f\n"
      "        autoHideDelayMs = autoHideSeconds.coerceAtLeast(0) * 1000L\n"
      "        autoHideHandler.removeCallbacks(autoHideRunnable)\n"
      "        animate().cancel()\n"
@@ -104,8 +104,8 @@ edit("app/src/main/java/org/stratoemu/strato/input/ControllerActivity.kt", [
      "\n"
      "                items.add(ControllerViewItem(\n"
      "                    content = getString(R.string.osc_global_opacity),\n"
-     "                    subContent = getString(R.string.osc_opacity_percent, appSettings.onScreenControlOpacity),\n"
-     "                    onClick = { showGlobalOpacityDialog() }\n"
+     "                    subContent = getString(R.string.osc_transparency_percent, appSettings.onScreenControlTransparency),\n"
+     "                    onClick = { showGlobalTransparencyDialog() }\n"
      "                ))\n"
      "\n"
      "                val autoHideOptions = intArrayOf(0, 5, 10, 15, 30, 60)\n"
@@ -135,19 +135,19 @@ edit("app/src/main/java/org/stratoemu/strato/input/ControllerActivity.kt", [
      "                ))\n"),
     ("    /**\n"
      "     * This causes the input file to be synced when the activity has been paused\n",
-     "    private fun showGlobalOpacityDialog() {\n"
+     "    private fun showGlobalTransparencyDialog() {\n"
      "        val density = resources.displayMetrics.density\n"
      "        val valueLabel = TextView(this).apply {\n"
      "            textSize = 16f\n"
-     "            text = getString(R.string.osc_opacity_percent, appSettings.onScreenControlOpacity)\n"
+     "            text = getString(R.string.osc_transparency_percent, appSettings.onScreenControlTransparency)\n"
      "        }\n"
      "        val slider = SeekBar(this).apply {\n"
      "            max = 100\n"
-     "            progress = appSettings.onScreenControlOpacity.coerceIn(0, 100)\n"
+     "            progress = appSettings.onScreenControlTransparency.coerceIn(0, 100)\n"
      "        }\n"
      "        slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {\n"
      "            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {\n"
-     "                valueLabel.text = getString(R.string.osc_opacity_percent, progress)\n"
+     "                valueLabel.text = getString(R.string.osc_transparency_percent, progress)\n"
      "            }\n"
      "            override fun onStartTrackingTouch(seekBar: SeekBar?) {}\n"
      "            override fun onStopTrackingTouch(seekBar: SeekBar?) {}\n"
@@ -162,7 +162,7 @@ edit("app/src/main/java/org/stratoemu/strato/input/ControllerActivity.kt", [
      "            .setTitle(R.string.osc_global_opacity)\n"
      "            .setView(content)\n"
      "            .setPositiveButton(R.string.confirm) { _, _ ->\n"
-     "                appSettings.onScreenControlOpacity = slider.progress\n"
+     "                appSettings.onScreenControlTransparency = slider.progress\n"
      "                update()\n"
      "            }\n"
      "            .setNegativeButton(R.string.cancel, null)\n"
@@ -179,14 +179,14 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
     ("            vibrator = builtinVibrator\n"
      "            controllerType = inputHandler.getFirstControllerType()\n",
      "            vibrator = builtinVibrator\n"
-     "            configureDisplay(appSettings.onScreenControlOpacity, appSettings.onScreenControlAutoHideSeconds)\n"
+     "            configureDisplay(appSettings.onScreenControlTransparency, appSettings.onScreenControlAutoHideSeconds)\n"
      "            controllerType = inputHandler.getFirstControllerType()\n"),
     ("        binding.onScreenControllerView.isInvisible = isControllerConnected()\n",
      "        binding.onScreenControllerView.isInvisible = appSettings.onScreenControlHidden || isControllerConnected()\n"),
     ("    private fun setupEmulationMenu() {\n",
      "    override fun onResume() {\n"
      "        super.onResume()\n"
-     "        binding.onScreenControllerView.configureDisplay(appSettings.onScreenControlOpacity, appSettings.onScreenControlAutoHideSeconds)\n"
+     "        binding.onScreenControllerView.configureDisplay(appSettings.onScreenControlTransparency, appSettings.onScreenControlAutoHideSeconds)\n"
      "        binding.onScreenControllerView.isInvisible = appSettings.onScreenControlHidden || isControllerConnected()\n"
      "    }\n\n"
      "    private fun setupEmulationMenu() {\n"),
@@ -225,7 +225,7 @@ resources.write_text("""<?xml version="1.0" encoding="utf-8"?>
     <string name="osc_hide_on_start">Esconder controle ao iniciar</string>
     <string name="osc_hide_on_start_desc">Inicia o jogo com os controles ocultos. Use o botão flutuante para exibi-los novamente.</string>
     <string name="osc_global_opacity">Transparência dos controles</string>
-    <string name="osc_opacity_percent">%1$d%%</string>
+    <string name="osc_transparency_percent">%1$d%%</string>
     <string name="osc_auto_hide">Tempo para esconder automaticamente</string>
     <string name="osc_auto_hide_off">Desativado</string>
     <string name="osc_auto_hide_seconds">%1$d segundos</string>
