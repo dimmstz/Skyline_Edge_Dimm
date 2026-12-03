@@ -40,7 +40,7 @@ edit("app/src/main/java/org/stratoemu/strato/input/onscreen/OnScreenControllerVi
      "import android.os.Looper\n"),
     ("    private val joystickAnimators = mutableMapOf<JoystickButton, Animator?>()\n",
      "    private val joystickAnimators = mutableMapOf<JoystickButton, Animator?>()\n"
-     "    private var autoHideDelayMs = 0L\n"
+     "    private val autoHideHandler = Handler(Looper.getMainLooper())\n"\n     "    private var autoHideDelayMs = 0L\n"
      "    private val autoHideRunnable = Runnable { setControlsVisible(false) }\n"
      "\n"
      "    fun configureDisplay(autoHideSeconds: Int, startHidden: Boolean) {\n"
