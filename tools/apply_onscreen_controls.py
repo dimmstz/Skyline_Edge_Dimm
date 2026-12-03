@@ -274,7 +274,7 @@ resources.write_text("""<?xml version="1.0" encoding="utf-8"?>
 
 # Add real, permission-aware runtime telemetry to the existing in-game performance overlay.
 edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
-    ("    var perfStats by sharedPreferences(context, false, prefName = prefName)\n",
+    ("    var perfStats by sharedPreferences(context, true, prefName = prefName)\n",
      "    var perfStats by sharedPreferences(context, false, prefName = prefName)\n"
      "    var perfStatsCpu by sharedPreferences(context, true, prefName = prefName)\n"
      "    var perfStatsGpu by sharedPreferences(context, true, prefName = prefName)\n"
