@@ -27,7 +27,6 @@ def edit(relative: str, replacements: list[tuple[str, str]]) -> None:
 edit("app/src/main/java/org/stratoemu/strato/settings/AppSettings.kt", [
     ("    var onScreenControlUseStickRegions by sharedPreferences(context, false)\n",
      "    var onScreenControlUseStickRegions by sharedPreferences(context, false)\n"
-     "    var onScreenControlTransparency by sharedPreferences(context, 25)\n"
      "    var onScreenControlHidden by sharedPreferences(context, false)\n"
      "    var onScreenControlAutoHideSeconds by sharedPreferences(context, 0)\n")
 ])
@@ -105,7 +104,7 @@ edit("app/src/main/java/org/stratoemu/strato/input/ControllerActivity.kt", [
      "\n"
      "                items.add(ControllerViewItem(\n"
      "                    content = getString(R.string.osc_global_opacity),\n"
-     "                    subContent = getString(R.string.osc_transparency_percent, appSettings.onScreenControlTransparency),\n"
+     "                    subContent = getString(R.string.osc_transparency_percent, (100 - appSettings.onScreenControlOpacity)),\n"
      "                    onClick = { showGlobalTransparencyDialog() }\n"
      "                ))\n"
      "\n"
@@ -140,11 +139,11 @@ edit("app/src/main/java/org/stratoemu/strato/input/ControllerActivity.kt", [
      "        val density = resources.displayMetrics.density\n"
      "        val valueLabel = TextView(this).apply {\n"
      "            textSize = 16f\n"
-     "            text = getString(R.string.osc_transparency_percent, appSettings.onScreenControlTransparency)\n"
+     "            text = getString(R.string.osc_transparency_percent, (100 - appSettings.onScreenControlOpacity))\n"
      "        }\n"
      "        val slider = SeekBar(this).apply {\n"
      "            max = 100\n"
-     "            progress = appSettings.onScreenControlTransparency.coerceIn(0, 100)\n"
+     "            progress = (100 - appSettings.onScreenControlOpacity).coerceIn(0, 100)\n"
      "        }\n"
      "        slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {\n"
      "            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {\n"
@@ -163,7 +162,7 @@ edit("app/src/main/java/org/stratoemu/strato/input/ControllerActivity.kt", [
      "            .setTitle(R.string.osc_global_opacity)\n"
      "            .setView(content)\n"
      "            .setPositiveButton(R.string.confirm) { _, _ ->\n"
-     "                appSettings.onScreenControlTransparency = slider.progress\n"
+     "                appSettings.onScreenControlOpacity = 100 - slider.progress\n"
      "                update()\n"
      "            }\n"
      "            .setNegativeButton(R.string.cancel, null)\n"
@@ -180,7 +179,7 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
     ("            vibrator = builtinVibrator\n"
      "            controllerType = inputHandler.getFirstControllerType()\n",
      "            vibrator = builtinVibrator\n"
-     "            configureDisplay(appSettings.onScreenControlTransparency, appSettings.onScreenControlAutoHideSeconds)\n"
+     "            configureDisplay(appSettings.onScreenControlAutoHideSeconds, appSettings.onScreenControlHidden)\n"
      "            controllerType = inputHandler.getFirstControllerType()\n"),
     ("        binding.onScreenControllerView.isInvisible = isControllerConnected()\n",
      "        binding.onScreenControllerView.isInvisible = isControllerConnected()\n"),
@@ -188,7 +187,7 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "        super.onResume()\n",
      "    override fun onResume() {\n"
      "        super.onResume()\n"
-     "        binding.onScreenControllerView.configureDisplay(appSettings.onScreenControlTransparency, appSettings.onScreenControlAutoHideSeconds)\n"
+     "        binding.onScreenControllerView.configureDisplay((100 - appSettings.onScreenControlOpacity), appSettings.onScreenControlAutoHideSeconds)\n"
      "        binding.onScreenControllerView.isInvisible = isControllerConnected()\n"),
     ("                R.id.menu_controls -> {\n"
      "                    selected.isChecked = !selected.isChecked\n"
