@@ -48,12 +48,12 @@ edit("app/src/main/java/org/stratoemu/strato/input/onscreen/OnScreenControllerVi
      "        animate().alpha(0f).setDuration(250L).start()\n"
      "    }\n"
      "\n"
-     "    fun configureDisplay(opacityPercent: Int, autoHideSeconds: Int) {\n"
-     "        configuredOpacity = (100 - opacityPercent.coerceIn(0, 100)) / 100f\n"
+     "    fun configureDisplay(autoHideSeconds: Int, startHidden: Boolean) {\n"
+     "        configuredOpacity = 1f\n"
      "        autoHideDelayMs = autoHideSeconds.coerceAtLeast(0) * 1000L\n"
      "        autoHideHandler.removeCallbacks(autoHideRunnable)\n"
      "        animate().cancel()\n"
-     "        alpha = configuredOpacity\n"
+     "        alpha = if (startHidden) 0f else configuredOpacity\n"
      "        scheduleAutoHide()\n"
      "    }\n"
      "\n"
@@ -183,13 +183,13 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "            configureDisplay(appSettings.onScreenControlTransparency, appSettings.onScreenControlAutoHideSeconds)\n"
      "            controllerType = inputHandler.getFirstControllerType()\n"),
     ("        binding.onScreenControllerView.isInvisible = isControllerConnected()\n",
-     "        binding.onScreenControllerView.isInvisible = appSettings.onScreenControlHidden || isControllerConnected()\n"),
+     "        binding.onScreenControllerView.isInvisible = isControllerConnected()\n"),
     ("    override fun onResume() {\n"
      "        super.onResume()\n",
      "    override fun onResume() {\n"
      "        super.onResume()\n"
      "        binding.onScreenControllerView.configureDisplay(appSettings.onScreenControlTransparency, appSettings.onScreenControlAutoHideSeconds)\n"
-     "        binding.onScreenControllerView.isInvisible = appSettings.onScreenControlHidden || isControllerConnected()\n"),
+     "        binding.onScreenControllerView.isInvisible = isControllerConnected()\n"),
     ("                R.id.menu_controls -> {\n"
      "                    selected.isChecked = !selected.isChecked\n"
      "                    binding.onScreenControllerView.isInvisible = !selected.isChecked\n"
@@ -223,7 +223,7 @@ resources.write_text("""<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="menu_controller_settings">Configurações do controle</string>
     <string name="osc_hide_on_start">Esconder controle ao iniciar</string>
-    <string name="osc_hide_on_start_desc">Inicia o jogo com os controles ocultos. Use o botão flutuante para exibi-los novamente.</string>
+    <string name="osc_hide_on_start_desc">Inicia o jogo com os controles ocultos. Toque na área dos controles para exibi-los novamente.</string>
     <string name="osc_global_opacity">Transparência dos controles</string>
     <string name="osc_transparency_percent">%1$d%%</string>
     <string name="osc_auto_hide">Tempo para esconder automaticamente</string>
