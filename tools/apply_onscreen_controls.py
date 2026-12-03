@@ -63,11 +63,12 @@ edit("app/src/main/java/org/stratoemu/strato/input/onscreen/OnScreenControllerVi
      "            autoHideHandler.postDelayed(autoHideRunnable, autoHideDelayMs)\n"
      "    }\n"
      "\n"
-     "    private fun refreshControlVisibility() {\n"
+     "    private fun refreshControlVisibility(event: MotionEvent) {\n"
      "        autoHideHandler.removeCallbacks(autoHideRunnable)\n"
      "        if (alpha < configuredOpacity)\n"
      "            animate().alpha(configuredOpacity).setDuration(120L).start()\n"
-     "        scheduleAutoHide()\n"
+     "        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL)\n"
+     "            scheduleAutoHide()\n"
      "    }\n"
      "\n"
      "    override fun onDetachedFromWindow() {\n"
@@ -78,7 +79,7 @@ edit("app/src/main/java/org/stratoemu/strato/input/onscreen/OnScreenControllerVi
     ("    private val playingTouchHandler = OnTouchListener { _, event ->\n"
      "        var handled = false\n",
      "    private val playingTouchHandler = OnTouchListener { _, event ->\n"
-     "        refreshControlVisibility()\n"
+     "        refreshControlVisibility(event)\n"
      "        var handled = false\n")
 ])
 
