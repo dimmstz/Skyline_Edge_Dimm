@@ -122,7 +122,7 @@ STRINGS = {
 "menu_controller_settings":"Configurações do controle",
 "osc_hide_on_start":"Esconder controle ao iniciar",
 "osc_hide_on_start_desc":"Inicia o jogo com os controles ocultos. Use o botão flutuante para exibi-los novamente.",
-"osc_global_opacity":"Transparência dos controles","osc_opacity_percent":"%1$d%%",
+"osc_global_opacity":"Transparência dos controles","osc_transparency_percent":"%1$d%%",
 "osc_auto_hide":"Tempo para esconder automaticamente","osc_auto_hide_off":"Desativado",
 "osc_auto_hide_seconds":"%1$d segundos",
 "osc_not_shown":"Os controles na tela não serão exibidos","osc_shown":"Os controles na tela serão exibidos",
