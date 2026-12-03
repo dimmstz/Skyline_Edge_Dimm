@@ -376,6 +376,12 @@ jobs:
       - name: Apply Dimm graphics controls and VIC/frame-queue fixes
         run: python3 project/tools/apply_advanced_graphics.py reference/strato
 
+      - name: Apply in-game on-screen controller settings
+        run: python3 project/tools/apply_onscreen_controls.py reference/strato
+
+      - name: Verify in-game controller settings
+        run: python3 project/tests/test_onscreen_controls.py reference/strato
+
       - name: Apply Skyline Dimm Pix branding and QR support
         run: python3 project/tools/apply_dimm_pix_branding.py reference/strato
 
