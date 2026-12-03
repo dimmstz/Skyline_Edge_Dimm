@@ -41,7 +41,7 @@ edit("app/src/main/java/org/stratoemu/strato/input/onscreen/OnScreenControllerVi
     ("    private val joystickAnimators = mutableMapOf<JoystickButton, Animator?>()\n",
      "    private val joystickAnimators = mutableMapOf<JoystickButton, Animator?>()\n"
      "    private val autoHideHandler = Handler(Looper.getMainLooper())\n"
-     "    private var configuredOpacity = 0.75f\n"
+     "    private var configuredOpacity = 1f\n"
      "    private var autoHideDelayMs = 0L\n"
      "    private val autoHideRunnable = Runnable {\n"
      "        animate().alpha(0f).setDuration(250L).start()\n"
