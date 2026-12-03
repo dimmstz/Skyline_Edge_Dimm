@@ -183,6 +183,13 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "            controllerType = inputHandler.getFirstControllerType()\n"),
     ("        binding.onScreenControllerView.isInvisible = isControllerConnected()\n",
      "        binding.onScreenControllerView.isInvisible = appSettings.onScreenControlHidden || isControllerConnected()\n"),
+    ("    private fun setupEmulationMenu() {\n",
+     "    override fun onResume() {\n"
+     "        super.onResume()\n"
+     "        binding.onScreenControllerView.configureDisplay(appSettings.onScreenControlOpacity, appSettings.onScreenControlAutoHideSeconds)\n"
+     "        binding.onScreenControllerView.isInvisible = appSettings.onScreenControlHidden || isControllerConnected()\n"
+     "    }\n\n"
+     "    private fun setupEmulationMenu() {\n"),
     ("                R.id.menu_controls -> {\n"
      "                    selected.isChecked = !selected.isChecked\n"
      "                    binding.onScreenControllerView.isInvisible = !selected.isChecked\n"
@@ -194,6 +201,11 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "                R.id.menu_controller_settings -> {\n"
      "                    startActivity(Intent(this, org.stratoemu.strato.input.ControllerActivity::class.java).putExtra(\"index\", 0))\n"
      "                }\n")
+])
+
+edit("app/src/main/res/values/strings.xml", [
+    ('<string name="osc">On-Screen Controls</string>',
+     '<string name="osc">Configurações do controle</string>')
 ])
 
 edit("app/src/main/res/menu/emulation_menu.xml", [
@@ -209,7 +221,6 @@ if resources.exists():
     raise SystemExit("Refusing to overwrite app/src/main/res/values/dimm_onscreen_controls.xml")
 resources.write_text("""<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="osc">Configurações do controle</string>
     <string name="menu_controller_settings">Configurações do controle</string>
     <string name="osc_hide_on_start">Esconder controle ao iniciar</string>
     <string name="osc_hide_on_start_desc">Inicia o jogo com os controles ocultos. Use o botão flutuante para exibi-los novamente.</string>
