@@ -56,7 +56,7 @@ edit("app/src/main/java/org/stratoemu/strato/input/onscreen/OnScreenControllerVi
      "    fun setControlsVisible(visible: Boolean) {\n"
      "        autoHideHandler.removeCallbacks(autoHideRunnable)\n"
      "        animate().cancel()\n"
-     "        if (visible) isInvisible = false\n"
+     "        if (visible) visibility = View.VISIBLE\n"
      "        alpha = if (visible) 1f else 0f\n"
      "        if (visible) scheduleAutoHide()\n"
      "    }\n"
