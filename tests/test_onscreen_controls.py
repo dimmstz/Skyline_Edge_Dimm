@@ -64,6 +64,7 @@ for token in (
 assert "onScreenControlOpacity" in emulation_activity
 assert "onScreenControlAutoHideSeconds" in emulation_activity
 assert "updateAutoHideDelay(appSettings.onScreenControlAutoHideSeconds)" in emulation_activity
+assert "globalOpacityPercent = appSettings.onScreenControlOpacity" in emulation_activity
 assert "isInvisible = isControllerConnected()" in emulation_activity
 assert "toggleControlsVisibility()" in emulation_activity
 assert "setControlsVisible(selected.isChecked)" in emulation_activity
