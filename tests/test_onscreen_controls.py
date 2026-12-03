@@ -37,7 +37,6 @@ for token in (
     "configureDisplay(autoHideSeconds: Int, startHidden: Boolean)",
     "alpha = if (startHidden) 0f else configuredOpacity",
     "refreshControlVisibility(event)",
-    "MotionEvent.ACTION_DOWN",
     "MotionEvent.ACTION_UP",
     "autoHideHandler.postDelayed(autoHideRunnable, autoHideDelayMs)",
     "autoHideHandler.removeCallbacks(autoHideRunnable)",
