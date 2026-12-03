@@ -492,12 +492,12 @@ resources = root / "app/src/main/res/values/dimm_onscreen_controls.xml"
 resource_text = resources.read_text(encoding="utf-8")
 resource_text = resource_text.replace(
     "</resources>",
-    "    <string name=\\"perf_stats_cpu\\">Uso da CPU</string>\\n"
-    "    <string name=\\"perf_stats_cpu_desc\\">Mostra uso total do sistema e deste aplicativo, calculado por intervalos reais.</string>\\n"
-    "    <string name=\\"perf_stats_gpu\\">Uso da GPU</string>\\n"
-    "    <string name=\\"perf_stats_gpu_desc\\">Mostra a carga somente quando o driver expõe contadores legíveis; caso contrário, exibe N/D.</string>\\n"
-    "    <string name=\\"perf_stats_memory\\">Uso da memória</string>\\n"
-    "    <string name=\\"perf_stats_memory_desc\\">Mostra RAM PSS do aplicativo e memória usada do dispositivo.</string>\\n"
+    "    <string name=\"perf_stats_cpu\">Uso da CPU</string>\n"
+    "    <string name=\"perf_stats_cpu_desc\">Mostra uso total do sistema e deste aplicativo, calculado por intervalos reais.</string>\n"
+    "    <string name=\"perf_stats_gpu\">Uso da GPU</string>\n"
+    "    <string name=\"perf_stats_gpu_desc\">Mostra a carga somente quando o driver expõe contadores legíveis; caso contrário, exibe N/D.</string>\n"
+    "    <string name=\"perf_stats_memory\">Uso da memória</string>\n"
+    "    <string name=\"perf_stats_memory_desc\">Mostra RAM PSS do aplicativo e memória usada do dispositivo.</string>\n"
     "</resources>"
 )
 resources.write_text(resource_text, encoding="utf-8")
