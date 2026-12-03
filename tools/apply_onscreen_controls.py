@@ -197,6 +197,8 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "            controllerType = inputHandler.getFirstControllerType()\n"),
     ("        binding.onScreenControllerView.isInvisible = isControllerConnected()\n",
      "        binding.onScreenControllerView.isInvisible = isControllerConnected()\n"),
+    ("            setOnClickListener { binding.onScreenControllerView.isInvisible = !binding.onScreenControllerView.isInvisible }\n",
+     "            setOnClickListener { binding.onScreenControllerView.toggleControlsVisibility() }\n"),
     ("    override fun onResume() {\n"
      "        super.onResume()\n",
      "    override fun onResume() {\n"
