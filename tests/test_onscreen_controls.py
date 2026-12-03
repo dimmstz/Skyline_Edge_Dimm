@@ -27,7 +27,7 @@ menu = ET.parse(root / "app/src/main/res/menu/emulation_menu.xml").getroot()
 for key in ("onScreenControlTransparency", "onScreenControlHidden", "onScreenControlAutoHideSeconds"):
     assert key in app_settings, f"Missing persistent preference: {key}"
 
-for token in ("configureDisplay", "autoHideHandler", "refreshControlVisibility", "setDuration(250L)"):
+for token in ("configureDisplay", "autoHideHandler", "refreshControlVisibility(event)", "MotionEvent.ACTION_UP", "setDuration(250L)"):
     assert token in controller_view, f"Missing runtime visibility behavior: {token}"
 
 for token in ("showGlobalTransparencyDialog", "osc_hide_on_start", "osc_global_opacity", "osc_auto_hide"):
