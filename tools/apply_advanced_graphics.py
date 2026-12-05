@@ -35,21 +35,46 @@ def edit(relative: str, replacements: list[tuple[str, str]]) -> None:
     path.write_text(data, encoding="utf-8")
 
 # Release APKs must not carry Android's debuggable manifest flag.
-# The pinned upstream build.gradle currently sets it explicitly; patch exactly one
-# declaration and fail closed if upstream changes the expected source shape.
+# Upstream intentionally enables debugging for release, reldebug and debug builds.
+# Only the release build type is changed; development variants remain debuggable.
 gradle_file = root / "app/build.gradle"
 gradle_text = gradle_file.read_text(encoding="utf-8")
-debuggable_lines = list(re.finditer(r"(?m)^([ \t]*)debuggable\s+true\s*(?://.*)?$", gradle_text))
+
+build_types_match = re.search(r"(?m)^\s*buildTypes\s*\{", gradle_text)
+if not build_types_match:
+    raise SystemExit("Cannot locate android.buildTypes in pinned app/build.gradle")
+
+release_match = re.search(r"(?m)^\s*release\s*\{", gradle_text[build_types_match.end():])
+if not release_match:
+    raise SystemExit("Cannot locate release build type in pinned app/build.gradle")
+
+release_open = build_types_match.end() + release_match.end() - 1
+depth = 0
+release_close = None
+for index in range(release_open, len(gradle_text)):
+    if gradle_text[index] == "{":
+        depth += 1
+    elif gradle_text[index] == "}":
+        depth -= 1
+        if depth == 0:
+            release_close = index + 1
+            break
+if release_close is None:
+    raise SystemExit("Unbalanced release build type block in pinned app/build.gradle")
+
+release_block = gradle_text[release_open:release_close]
+debuggable_lines = list(re.finditer(r"(?m)^([ \t]*)debuggable\s+true\s*(?://.*)?$", release_block))
 if len(debuggable_lines) != 1:
     raise SystemExit(
-        "Expected exactly one explicit 'debuggable true' declaration in pinned app/build.gradle; "
+        "Expected exactly one 'debuggable true' declaration inside release build type; "
         f"found {len(debuggable_lines)}. Review upstream release configuration before continuing."
     )
-gradle_text = gradle_text[:debuggable_lines[0].start()] + \
+release_block = release_block[:debuggable_lines[0].start()] + \
     debuggable_lines[0].group(1) + "debuggable false" + \
-    gradle_text[debuggable_lines[0].end():]
+    release_block[debuggable_lines[0].end():]
+gradle_text = gradle_text[:release_open] + release_block + gradle_text[release_close:]
 gradle_file.write_text(gradle_text, encoding="utf-8")
-print("Forced Android release variant to debuggable=false.")
+print("Forced only the Android release variant to debuggable=false.")
 
 # Keep Strato's native Kotlin/JNI namespace intact; only change install identity.
 edit("app/build.gradle", [
@@ -674,6 +699,352 @@ edit("app/src/main/res/values/dimm_advanced_graphics.xml", [
 </resources>""")
 ])
 
+
+
+# Route the legacy Settings firmware importer through the same transactional,
+# exception-safe installer used by first-run setup. The old importer invoked
+# JNI directly and deleted the installed firmware before the replacement worked.
+edit("app/src/main/java/org/stratoemu/strato/preference/FirmwareImportPreference.kt", [
+    ("import android.util.AttributeSet\n",
+     "import android.util.AttributeSet\n"
+     "import android.util.Log\n"),
+    ("import org.stratoemu.strato.settings.SettingsActivity\n",
+     "import org.stratoemu.strato.settings.SettingsActivity\n"
+     "import org.stratoemu.strato.setup.FirmwareInstaller\n"),
+    ("""    private class Firmware(val valid : Boolean, val version : String)
+
+    private val firmwarePath = File(context.getPublicFilesDir().canonicalPath + "/switch/nand/system/Contents/registered/")
+    private val keysPath = "${context.filesDir.canonicalPath}/keys/"
+    private val fontsPath = "${context.getPublicFilesDir().canonicalPath}/fonts/"
+
+    private val documentPicker = (context as ComponentActivity).registerForActivityResult(ActivityResultContracts.OpenDocument()) {
+        it?.let { uri ->
+            val inputZip = context.contentResolver.openInputStream(uri)
+            if (inputZip == null) {
+                Snackbar.make((context as SettingsActivity).binding.root, R.string.error, Snackbar.LENGTH_LONG).show()
+                return@registerForActivityResult
+            }
+
+            val cacheFirmwareDir = File("${context.cacheDir.path}/registered/")
+
+            val task : () -> Unit = {
+                var messageToShow : Int
+
+                try {
+                    // Unzip in cache dir to not delete previous firmware in case the zip given doesn't contain a valid one
+                    ZipUtils.unzip(inputZip, cacheFirmwareDir)
+
+                    val firmware = isFirmwareValid(cacheFirmwareDir)
+                    messageToShow = if (!firmware.valid) {
+                        R.string.import_firmware_invalid_contents
+                    } else {
+                        firmwarePath.deleteRecursively()
+                        cacheFirmwareDir.copyRecursively(firmwarePath, true)
+                        persistString(firmware.version)
+                        extractFonts(firmwarePath.path, keysPath, fontsPath)
+                        CoroutineScope(Dispatchers.Main).launch {
+                            notifyChanged()
+                        }
+                        R.string.import_firmware_success
+                    }
+                } catch (e : IOException) {
+                    messageToShow = R.string.error
+                } finally {
+                    cacheFirmwareDir.deleteRecursively()
+                }
+
+                Snackbar.make((context as SettingsActivity).binding.root, messageToShow, Snackbar.LENGTH_LONG).show()
+            }
+
+            IndeterminateProgressDialogFragment.newInstance(context as SettingsActivity, R.string.import_firmware_in_progress, task)
+                .show(context.supportFragmentManager, IndeterminateProgressDialogFragment.TAG)
+        }
+    }
+""",
+     """    private val keysPath = "${context.filesDir.canonicalPath}/keys/"
+
+    private val documentPicker = (context as ComponentActivity).registerForActivityResult(ActivityResultContracts.OpenDocument()) {
+        it?.let { uri ->
+            val task : () -> Unit = {
+                var failureMessage: String? = null
+                val installedVersion = try {
+                    FirmwareInstaller.install(context, uri)
+                } catch (error : Exception) {
+                    Log.e("FirmwareImport", "Transactional firmware installation failed", error)
+                    failureMessage = error.message
+                    null
+                }
+                CoroutineScope(Dispatchers.Main).launch {
+                    if (installedVersion != null) {
+                        persistString(installedVersion)
+                        notifyChanged()
+                        Snackbar.make((context as SettingsActivity).binding.root, R.string.import_firmware_success, Snackbar.LENGTH_LONG).show()
+                    } else {
+                        Snackbar.make((context as SettingsActivity).binding.root, failureMessage ?: context.getString(R.string.error), Snackbar.LENGTH_LONG).show()
+                    }
+                }
+            }
+
+            IndeterminateProgressDialogFragment.newInstance(context as SettingsActivity, R.string.import_firmware_in_progress, task)
+                .show(context.supportFragmentManager, IndeterminateProgressDialogFragment.TAG)
+        }
+    }
+"""),
+    ("""    /**
+     * Checks if the given directory stores a valid firmware. For that, all files must be NCAs and
+     * one of them must store the firmware version.
+     * @return A pair that tells if the firmware is valid, and if so, which firmware version it is
+     */
+    private fun isFirmwareValid(cacheFirmwareDir : File) : Firmware {
+        val filterNCA = FilenameFilter { _, dirName -> dirName.endsWith(".nca") }
+
+        val unfilteredNumOfFiles = cacheFirmwareDir.list()?.size ?: -1
+        val filteredNumOfFiles = cacheFirmwareDir.list(filterNCA)?.size ?: -2
+
+        return if (unfilteredNumOfFiles == filteredNumOfFiles) {
+            val version = fetchFirmwareVersion(cacheFirmwareDir.path, keysPath)
+            Firmware(version.isNotEmpty(), version)
+        } else Firmware(false, "")
+    }
+
+    private external fun fetchFirmwareVersion(systemArchivesPath : String, keysPath : String) : String
+    private external fun extractFonts(systemArchivesPath : String, keysPath : String, fontsPath : String)
+""",
+     "")
+])
+
+# Firmware archives may wrap registered NCAs in one or more directories.
+edit("app/src/main/java/org/stratoemu/strato/setup/FirmwareInstaller.kt", [
+    ("""            val files = stagedFirmware.listFiles()
+            if (files.isNullOrEmpty() || files.any { !it.isFile || !it.name.endsWith(".nca", true) || it.length() == 0L })
+                throw IOException("Select a ZIP containing firmware NCA files")
+""",
+     """            flattenFirmwareArchives(stagedFirmware)
+            val files = stagedFirmware.listFiles()?.filter { it.isFile && it.extension.equals("nca", true) }.orEmpty()
+            if (files.isEmpty() || files.any { it.length() <= 0L })
+                throw IOException("Select a ZIP containing valid firmware NCA files")
+"""),
+    ("""    private external fun fetchFirmwareVersion(systemArchivesPath: String, keysPath: String): String
+""",
+     """    /**
+     * Native NCA enumeration is non-recursive, while firmware ZIPs commonly
+     * include a version-named parent directory. Flatten only NCA payloads.
+     */
+    private fun flattenFirmwareArchives(root: File) {
+        val archives = root.walkTopDown().filter {
+            it.isFile && it.extension.equals("nca", true)
+        }.toList()
+        if (archives.isEmpty())
+            throw IOException("The selected ZIP contains no firmware NCA files")
+
+        val names = HashSet<String>()
+        archives.forEach { source ->
+            if (!names.add(source.name))
+                throw IOException("Firmware ZIP contains duplicate NCA filename: ${source.name}")
+            if (source.parentFile != root) {
+                val destination = File(root, source.name)
+                if (!source.renameTo(destination)) {
+                    try {
+                        source.copyTo(destination, overwrite = false)
+                        if (!source.delete())
+                            throw IOException("Unable to finish staging ${source.name}")
+                    } catch (error: Exception) {
+                        destination.delete()
+                        throw error
+                    }
+                }
+            }
+        }
+
+        root.listFiles()?.filter { it.isDirectory || !it.extension.equals("nca", true) }?.forEach {
+            if (!it.deleteRecursively())
+                throw IOException("Unable to clean firmware staging directory")
+        }
+    }
+
+    private external fun fetchFirmwareVersion(systemArchivesPath: String, keysPath: String): String
+""")
+])
+
+# A stale keyset is reported by the guarded JNI reader as a sentinel. Convert it
+# to a Kotlin IOException before font extraction or the installation transaction.
+edit("app/src/main/java/org/stratoemu/strato/setup/FirmwareInstaller.kt", [
+    ("""            val version = fetchFirmwareVersion(stagedFirmware.path, keys)
+            if (version.isBlank()) throw IOException("Firmware could not be verified with the installed prod.keys")
+""",
+     """            val version = fetchFirmwareVersion(stagedFirmware.path, keys)
+            if (version == "-1")
+                throw IOException("Installed prod.keys are outdated for this firmware")
+            if (version.isBlank()) throw IOException("Firmware could not be verified with the installed prod.keys")
+""")
+])
+
+# Firmware archives contain many NCAs. Inspect only their fixed headers first:
+# constructing a full NCA decrypts every section and can dereference a missing or
+# invalid key-area key before we know whether that archive is the system-version NCA.
+# Fully parse only the one NCA whose program ID is actually needed.
+edit("app/src/main/cpp/loader_jni.cpp", [
+    ("""    for (const auto &entry : systemArchives->Read()) {
+        std::shared_ptr<skyline::vfs::Backing> backing{systemArchivesFileSystem->OpenFile(entry.name)};
+        auto nca{skyline::vfs::NCA(backing, keyStore)};
+
+        if (nca.header.programId == systemVersionProgramId && nca.romFs != nullptr) {
+""", """    try {
+        for (const auto &entry : systemArchives->Read()) {
+            std::shared_ptr<skyline::vfs::Backing> backing{systemArchivesFileSystem->OpenFile(entry.name)};
+            skyline::vfs::NCA headerNca{backing, keyStore, false, nullptr, true};
+            if (headerNca.header.programId != systemVersionProgramId)
+                continue;
+
+            // Validate the exact key material required by this NCA before the
+            // full constructor reaches ReadRomFs/CreateBacking/GetKeyAreaKey.
+            const auto legacyGeneration{static_cast<skyline::u8>(headerNca.header.legacyKeyGenerationType)};
+            const auto modernGeneration{static_cast<skyline::u8>(headerNca.header.keyGenerationType)};
+            auto keyGeneration{std::max(legacyGeneration, modernGeneration)};
+            if (keyGeneration > 0)
+                --keyGeneration;
+
+            const auto rightsIdEmpty{headerNca.header.rightsId == skyline::crypto::KeyStore::Key128{}};
+            bool hasRequiredKeys{true};
+            for (size_t sectionIndex{}; sectionIndex < headerNca.header.fsEntries.size(); ++sectionIndex) {
+                const auto &sectionEntry{headerNca.header.fsEntries[sectionIndex]};
+                const auto &sectionHeader{headerNca.header.sectionHeaders[sectionIndex]};
+                if (!sectionEntry.startOffset || !sectionEntry.endOffset ||
+                    static_cast<skyline::u8>(sectionHeader.fsType) != 0 ||
+                    static_cast<skyline::u8>(sectionHeader.hashType) != 3)
+                    continue;
+
+                const auto encryptionType{static_cast<skyline::u8>(sectionHeader.encryptionType)};
+                if (encryptionType != 3 && encryptionType != 4)
+                    continue;
+
+                if (!rightsIdEmpty) {
+                    const auto titleKey{keyStore->GetTitleKey(headerNca.header.rightsId)};
+                    if (!titleKey || !keyStore->titleKek[keyGeneration]) {
+                        hasRequiredKeys = false;
+                        break;
+                    }
+                } else {
+                    const auto keyAreaType{static_cast<skyline::u8>(headerNca.header.keyAreaEncryptionKeyType)};
+                    const auto *keyAreaKeys = keyAreaType == 0 ? &keyStore->areaKeyApplication :
+                        keyAreaType == 1 ? &keyStore->areaKeyOcean :
+                        keyAreaType == 2 ? &keyStore->areaKeySystem : nullptr;
+                    if (!keyAreaKeys || !(*keyAreaKeys)[keyGeneration]) {
+                        hasRequiredKeys = false;
+                        break;
+                    }
+                }
+            }
+            if (!hasRequiredKeys)
+                return env->NewStringUTF("-1");
+
+            skyline::vfs::NCA nca{backing, keyStore};
+            if (nca.romFs != nullptr) {
+"""),
+    ("""    return env->NewStringUTF("");
+}
+
+std::vector<skyline::u8> decodeBfttfFont""",
+     """    } catch (skyline::loader::loader_exception &error) {
+        return env->NewStringUTF("-1");
+    }
+
+    return env->NewStringUTF("");
+}
+
+std::vector<skyline::u8> decodeBfttfFont"""),
+    ("""    for (const auto &entry : systemArchives->Read()) {
+        std::shared_ptr<skyline::vfs::Backing> backing{systemArchivesFileSystem->OpenFile(entry.name)};
+        auto nca{skyline::vfs::NCA(backing, keyStore)};
+
+        if (nca.header.programId >= firstFontProgramId && nca.header.programId <= lastFontProgramId && nca.romFs != nullptr) {
+""", """    for (const auto &entry : systemArchives->Read()) {
+        std::shared_ptr<skyline::vfs::Backing> backing{systemArchivesFileSystem->OpenFile(entry.name)};
+        skyline::vfs::NCA headerNca{backing, keyStore, false, nullptr, true};
+        if (headerNca.header.programId < firstFontProgramId || headerNca.header.programId > lastFontProgramId)
+            continue;
+
+        skyline::vfs::NCA nca{backing, keyStore};
+        if (nca.romFs != nullptr) {
+""")
+])
+
+# SAF providers may return non-seekable proxy descriptors; the native reader
+# requires random access. Copy only those files to a temporary cache inode.
+edit("app/src/main/java/org/stratoemu/strato/loader/RomFile.kt", [
+    ("import android.os.Build\n",
+     "import android.os.Build\n"
+     "import android.os.ParcelFileDescriptor\n"
+     "import android.system.Os\n"
+     "import android.system.OsConstants\n"),
+    ("import java.io.ObjectInputStream\n",
+     "import java.io.File\n"
+     "import java.io.FileOutputStream\n"
+     "import java.io.IOException\n"
+     "import java.io.ObjectInputStream\n"),
+    ("""/**
+ * An enumeration of all supported ROM formats
+""",
+     """/**
+ * Opens a ROM as a seekable descriptor for the native random-access reader.
+ * Normal SD-card files are used directly. SAF providers that expose pipes or
+ * proxy FDs are staged to cache and unlinked after opening.
+ */
+internal fun openSeekableRomDescriptor(context: Context, uri: Uri): ParcelFileDescriptor {
+    val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
+        ?: throw IOException("Unable to open selected game file")
+    val seekable = try {
+        val end = Os.lseek(descriptor.fileDescriptor, 0L, OsConstants.SEEK_END)
+        end > 0L && Os.lseek(descriptor.fileDescriptor, 0L, OsConstants.SEEK_SET) == 0L
+    } catch (_: Exception) {
+        false
+    }
+    if (seekable)
+        return descriptor
+    descriptor.close()
+
+    val staged = File.createTempFile("skyline-rom-", ".cache", context.cacheDir)
+    try {
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IOException("Unable to stream selected game from storage")
+        input.use { source ->
+            FileOutputStream(staged).use { target ->
+                source.copyTo(target, 1024 * 1024)
+                target.fd.sync()
+            }
+        }
+        if (staged.length() <= 0L)
+            throw IOException("Selected game file is empty or unreadable")
+        return ParcelFileDescriptor.open(staged, ParcelFileDescriptor.MODE_READ_ONLY).also {
+            // Linux retains the unlinked inode until the native FD is closed.
+            staged.delete()
+        }
+    } catch (error: Exception) {
+        staged.delete()
+        throw error
+    }
+}
+
+/**
+ * An enumeration of all supported ROM formats
+"""),
+    ("""        context.contentResolver.openFileDescriptor(uri, "r")!!.use {
+""",
+     """        openSeekableRomDescriptor(context, uri).use {
+""")
+])
+
+edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
+    ("import org.stratoemu.strato.loader.RomFile\n",
+     "import org.stratoemu.strato.loader.RomFile\n"
+     "import org.stratoemu.strato.loader.openSeekableRomDescriptor\n"),
+    ("""        @SuppressLint("Recycle")
+        val romFd = contentResolver.openFileDescriptor(rom, "r")!!
+""",
+     """        val romFd = openSeekableRomDescriptor(this, rom)
+""")
+])
+
 print("Applied Dimm advanced graphics settings: Vulkan resolution scale, mipmap LOD bias, anisotropy, GPU scheduling, clocks, memory and frame pacing controls.")
 
 # VFX/FPS backend audit instrumentation. Record real Vulkan capabilities only;
@@ -766,3 +1137,102 @@ edit("app/src/main/res/values/dimm_advanced_graphics.xml", [
 ])
 
 print("Applied Vulkan vendor detection: Qualcomm Adreno (0x5143), ARM Mali (0x13B5), conservative automatic resolution/LOD/anisotropy profile, and unknown-vendor fallback.");
+
+# Kotlin LiveData exposes a nullable value even when its generic type is non-null.
+# Keep the existing nullable state getter, but only post concrete MainState instances.
+# This satisfies Android Lint's NullSafeMutableLiveData check without suppressing lint.
+edit("app/src/main/java/org/stratoemu/strato/MainViewModel.kt", [
+    ("""    private var state
+        get() = _stateData.value
+        set(value) = _stateData.postValue(value)
+    private val _stateData = MutableLiveData<MainState>()
+""",
+     """    private var state
+        get() = _stateData.value ?: MainState.Loading
+        set(value) = _stateData.postValue(value)
+    private val _stateData = MutableLiveData<MainState>(MainState.Loading)
+""")
+])
+
+
+
+# A non-null initial Loading state is required by LiveData lint, but it must
+# not be reused as the scan mutex. The previous guard returned immediately on
+# first launch because state was already Loading, leaving the game library empty.
+edit("app/src/main/java/org/stratoemu/strato/MainViewModel.kt", [
+    ("""    private val _stateData = MutableLiveData<MainState>(MainState.Loading)
+""",
+     """    private val _stateData = MutableLiveData<MainState>(MainState.Loading)
+    @Volatile private var isLoadingRoms = false
+"""),
+    ("""        if (state == MainState.Loading)
+            return
+        state = MainState.Loading
+
+        val romsFile = File(getApplication<StratoApplication>().filesDir.canonicalPath + "/roms.bin")
+
+        viewModelScope.launch(Dispatchers.IO) {
+            if (loadFromFile && romsFile.exists()) {
+                try {
+                    state = MainState.Loaded(fromFile(romsFile))
+                    checkRomHash(searchLocation, systemLanguage)
+                    return@launch
+                } catch (e : Exception) {
+                    Log.w(TAG, "Ran into exception while loading: ${e.message}")
+                }
+            }
+
+            state = if (searchLocation.toString().isEmpty()) {
+                MainState.Loaded(ArrayList())
+            } else {
+                try {
+                    KeyReader.importFromLocation(context, searchLocation)
+                    val romElements = romProvider.loadRoms(searchLocation, systemLanguage)
+                    romElements.toFile(romsFile)
+                    MainState.Loaded(romElements)
+                } catch (e : Exception) {
+                    Log.w(TAG, "Ran into exception while saving: ${e.message}", e)
+                    MainState.Error(e)
+                }
+            }
+        }
+""",
+     """        if (isLoadingRoms)
+            return
+        isLoadingRoms = true
+        state = MainState.Loading
+
+        val romsFile = File(getApplication<StratoApplication>().filesDir.canonicalPath + "/roms.bin")
+
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                if (loadFromFile && romsFile.exists()) {
+                    try {
+                        state = MainState.Loaded(fromFile(romsFile))
+                        checkRomHash(searchLocation, systemLanguage)
+                        return@launch
+                    } catch (e : Exception) {
+                        Log.w(TAG, "Ran into exception while loading: ${e.message}")
+                    }
+                }
+
+                state = if (searchLocation.toString().isEmpty()) {
+                    MainState.Loaded(ArrayList())
+                } else {
+                    try {
+                        KeyReader.importFromLocation(context, searchLocation)
+                        val romElements = romProvider.loadRoms(searchLocation, systemLanguage)
+                        romElements.toFile(romsFile)
+                        Log.i(TAG, "ROM scan completed: ${romElements.size} supported files from $searchLocation")
+                        MainState.Loaded(romElements)
+                    } catch (e : Exception) {
+                        Log.w(TAG, "Ran into exception while saving: ${e.message}", e)
+                        MainState.Error(e)
+                    }
+                }
+            } finally {
+                isLoadingRoms = false
+            }
+        }
+""")
+])

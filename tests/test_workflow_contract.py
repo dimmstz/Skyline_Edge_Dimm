@@ -16,10 +16,12 @@ for line in (root / "version.properties").read_text(encoding="utf-8").splitlines
 checks = {
     "all branches run CI": 'branches:\n      - "**"' in workflow,
     "pull requests trigger CI": re.search(r"(?m)^  pull_request:\s*$", workflow) is not None,
+    "push and pull request runs have independent concurrency groups": "group: skyline-android-${{ github.repository }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}" in workflow,
     "build is not excluded on pull requests": "if: ${{ github.ref_type != 'tag' }}" in workflow and "if: ${{ github.ref_type != 'tag' && github.event_name != 'pull_request' }}" not in workflow,
     "least-privilege default permissions": re.search(r"(?m)^permissions:\n  contents: read$", workflow) is not None,
     "PRs do not receive release signing secrets": "if: ${{ github.event_name != 'pull_request' }}" in workflow,
     "persistent signing status is exported": "persistent_signing: ${{ steps.signing.outputs.persistent }}" in workflow,
+    "native emulator APK builds on branch pushes and pull requests": "if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.build_reference_core) }}" in workflow,
     "release publication requires persistent signing": "needs.build.outputs.persistent_signing == 'true'" in workflow,
     "release tag must match version name": '[[ "$RELEASE_TAG" == "v$VERSION_NAME" ]]' in workflow,
     "existing release tags are rejected": "Refuse to overwrite an existing version tag" in workflow,

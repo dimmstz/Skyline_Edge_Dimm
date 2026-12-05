@@ -50,19 +50,13 @@ O artefato `SkylineDimm-Android-<run number>` pode conter:
 
 Os artefatos temporários expiram conforme a retenção configurada no workflow.
 
-### Build nativa Strato/Skyline
+### Build nativa Strato/Skyline (APK do emulador)
 
-A compilação nativa de referência é longa e fica separada da CI rápida do scaffold.
+A build nativa ARM64 é a compilação destinada a gerar o APK do emulador. **Ela agora é executada automaticamente em todo push de branch e em pull requests**, inclusive nas branches de desenvolvimento. Também pode ser iniciada manualmente marcando `build_reference_core`.
 
-Para executá-la manualmente:
-1. Abra **Actions → Android CI and Release → Run workflow**.
-2. Selecione a branch de desenvolvimento desejada.
-3. Marque `build_reference_core`.
-4. Execute o workflow.
+O job baixa a revisão fixa da fonte Strato/Skyline, aplica os patches Dimm, executa os testes automatizados de vídeo/Vulkan e compila `SkylineDimm-M23-ARM64.apk`. O artefato correto é `Skyline-Dimm-Advanced-Graphics-Video-APK`.
 
-O job baixa a revisão fixa da fonte de referência, aplica os patches Dimm, executa verificações automatizadas e tenta compilar o APK ARM64. O artefato chama-se `Skyline-Dimm-Advanced-Graphics-Video-APK`.
-
-A compilação nativa automática em push fica restrita à branch principal `master`. Em branches de desenvolvimento, use o disparo manual para evitar builds nativas longas em cada commit.
+Atenção: `SkylineDimm-release.apk` dentro de `SkylineDimm-Android-<run number>` é apenas o scaffold Android e **não** é o APK nativo do emulador. Para testar o emulador, baixe o artefato nativo acima. Pull requests executam a CI rápida; o build nativo é feito no push da branch de origem.
 
 ### Publicação de Releases
 

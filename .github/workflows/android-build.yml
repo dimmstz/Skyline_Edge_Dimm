@@ -24,7 +24,7 @@ permissions:
 concurrency:
   # Serialize per branch/PR and cancel stale commits so one branch does not compile duplicate native APKs.
   # A push to master revalidates release signing secrets and refreshes the canonical APK/AAB release.
-  group: skyline-android-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
+  group: skyline-android-${{ github.repository }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -316,7 +316,7 @@ jobs:
       version_code: ${{ steps.version.outputs.version_code }}
       release_tag: ${{ steps.version.outputs.release_tag }}
       persistent_signing: ${{ steps.signing.outputs.persistent }}
-    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_reference_core) || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.build_reference_core) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -375,6 +375,12 @@ jobs:
 
       - name: Apply Dimm graphics controls and VIC/frame-queue fixes
         run: python3 project/tools/apply_advanced_graphics.py reference/strato
+
+      - name: Apply in-game on-screen controller settings
+        run: python3 project/tools/apply_onscreen_controls.py reference/strato
+
+      - name: Verify in-game controller settings
+        run: python3 project/tests/test_onscreen_controls.py reference/strato
 
       - name: Apply Skyline Dimm Pix branding and QR support
         run: python3 project/tools/apply_dimm_pix_branding.py reference/strato
@@ -644,4 +650,4 @@ jobs:
 # - Run numbers never become app versions.
 # - Tag-triggered runs are skipped to prevent recursive duplicate builds/releases.
 
-# CI trigger: compile the advanced graphics/video branch on demand via a branch push.
+# CI trigger: compile the native advanced graphics/video APK on every branch push.

@@ -1,4 +1,4 @@
-name: GitHub Actions cleanup
+name: GitHub Actions cleanup (all branches)
 
 on:
   schedule:
@@ -16,11 +16,11 @@ concurrency:
 
 jobs:
   cleanup:
-    name: Keep only the 20 newest runs per branch
+    name: Retain at most 20 recent workflow runs per branch
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - name: Delete completed runs beyond the 20 newest in each branch
+      - name: Delete old completed runs across every branch, keeping the newest 20
         uses: actions/github-script@v7
         with:
           script: |
@@ -28,9 +28,9 @@ jobs:
             const KEEP_PER_BRANCH = 20;
             const currentRunId = context.runId;
 
-            // Includes runs from every workflow and every branch.
+            // One repository-wide paginated query includes every workflow and every branch.
             // Pagination is essential: never make retention decisions from
-            // only the first page of repository history.
+            // only the first page of repository history. Grouping below is per branch.
             const allRuns = await github.paginate(
               github.rest.actions.listWorkflowRunsForRepo,
               { owner, repo, per_page: 100 }
@@ -96,11 +96,11 @@ jobs:
               .addHeading("GitHub Actions cleanup")
               .addTable([
                 [{data: "Metric", header: true}, {data: "Result", header: true}],
-                ["Retention policy", "20 newest runs per branch"],
+                ["Retention policy", "20 newest workflow runs per branch (all branches)"],
                 ["Branches processed", String(byBranch.size)],
                 ["Runs retained in each branch window", String(kept)],
                 ["Older completed runs deleted", String(deleted)],
-                ["Older active runs preserved until completion", String(activePreserved)],
+                ["Older active runs temporarily preserved (GitHub cannot delete in-progress runs)", String(activePreserved)],
                 ["Deletion failures", String(failed)]
               ])
               .addRaw("\nArtifacts attached to deleted workflow runs are removed by GitHub automatically.\n")
