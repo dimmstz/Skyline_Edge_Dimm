@@ -431,19 +431,22 @@ internal class PerformanceOverlayMonitor(context: Context) {
         val processDelta = nowProcess - previousProcessCpuMs
         previousWallMs = nowWall
         previousProcessCpuMs = nowProcess
-        val appLoad = if (wallDelta > 0L && processDelta >= 0L)
-            (100.0 * processDelta / wallDelta).roundToInt().coerceAtLeast(0)
+        val appCores = if (wallDelta > 0L && processDelta >= 0L)
+            (processDelta.toDouble() / wallDelta.toDouble()).coerceAtLeast(0.0)
         else null
-
-        val systemText = systemLoad?.toString()?.plus("%") ?: "N/D"
-        val appText = appLoad?.toString()?.plus("%") ?: "N/D"
+        val coreCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        val appCapacity = appCores?.let { (100.0 * it / coreCount).coerceIn(0.0, 100.0).roundToInt() }
+        val systemText = systemLoad?.toString()?.plus("%") ?: "calculando"
+        val appText = if (appCapacity != null && appCores != null)
+            appCapacity.toString() + "% total (" + String.format(Locale.US, "%.2f", appCores) + " núcleos)"
+        else "calculando"
         return "CPU sistema $systemText • app $appText"
     }
 
     private fun readGpuLine(): String {
         val direct = readDirectGpuPercent()
         val measured = direct ?: readGpuBusyDelta()
-        return measured?.let { "GPU $it%" } ?: "GPU N/D (contador indisponível)"
+        return measured?.let { "GPU $it% (carga medida)" } ?: "GPU N/D (driver não expõe contador)"
     }
 
     private fun readDirectGpuPercent(): Int? {
