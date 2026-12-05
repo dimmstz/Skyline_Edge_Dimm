@@ -89,7 +89,7 @@ checks = {
                                                    ["Process.getElapsedCpuTime()", "/proc/stat",
                                                     "gpu_busy_percentage", "gpubusy", "busy_time",
                                                     "Debug.getMemoryInfo", "ActivityManager.MemoryInfo",
-                                                    "GPU N/D (contador indisponível)"]),
+                                                    "GPU N/D (driver não expõe contador)"]),
     "Three-column phone game library": ("app/src/main/java/org/stratoemu/strato/MainActivity.kt",
                                          ["if (widthDp < 600f) 3", "coerceAtLeast(3)"]),
     "Compact standard game covers": ("app/src/main/res/layout/app_item_grid.xml",
