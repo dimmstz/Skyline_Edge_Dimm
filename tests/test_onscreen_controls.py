@@ -109,7 +109,7 @@ for token in (
     "Debug.getMemoryInfo(processMemory)",
     "ActivityManager.MemoryInfo()",
     'File("/sys/class/kgsl/kgsl-3d0/gpubusy")',
-    "GPU N/D (contador indisponível)",
+    "GPU N/D (driver não expõe contador)",
     "busyDelta > totalDelta",
 ):
     assert token in performance_monitor, f"Missing real telemetry guard/source: {token}"
