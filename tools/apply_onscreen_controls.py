@@ -516,6 +516,9 @@ internal class PerformanceOverlayMonitor(context: Context) {
         val processMemory = Debug.MemoryInfo()
         Debug.getMemoryInfo(processMemory)
         val appPssMb = processMemory.totalPss / 1024.0
+        val runtime = Runtime.getRuntime()
+        val javaHeapUsedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024.0 * 1024.0)
+        val nativeHeapAllocatedMb = Debug.getNativeHeapAllocatedSize() / (1024.0 * 1024.0)
         val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val systemMemory = ActivityManager.MemoryInfo()
         activityManager.getMemoryInfo(systemMemory)
@@ -525,8 +528,8 @@ internal class PerformanceOverlayMonitor(context: Context) {
         val usedPercent = if (totalMb > 0.0) (100.0 * usedMb / totalMb).roundToInt() else 0
         String.format(
             Locale.getDefault(),
-            "RAM app PSS %.0f MB • sistema usado %.1f/%.1f GB (%d%%)",
-            appPssMb, usedMb / 1024.0, totalMb / 1024.0, usedPercent
+            "RAM PSS %.0f MB • heap Java %.0f MB • heap nativo %.0f MB • sistema %.1f/%.1f GB (%d%%)",
+            appPssMb, javaHeapUsedMb, nativeHeapAllocatedMb, usedMb / 1024.0, totalMb / 1024.0, usedPercent
         )
     }.getOrElse { "RAM N/D" }
 }
