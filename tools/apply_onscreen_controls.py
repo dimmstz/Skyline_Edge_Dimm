@@ -380,6 +380,7 @@ monitor_path.write_text("""package org.stratoemu.strato
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Debug
+import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import java.io.File
@@ -394,16 +395,18 @@ internal class PerformanceOverlayMonitor(context: Context) {
     private val appContext = context.applicationContext
     private var previousCpu: CpuTicks? = null
     private var previousProcessCpuMs = Process.getElapsedCpuTime()
-    private var previousWallMs = SystemClock.elapsedRealtime()
-    private var previousGpu: Pair<Long, Long>? = null
+    private var previousWallMs = SystemClock.uptimeMillis()
+    private var previousGpu: GpuSample? = null
 
     private data class CpuTicks(val total: Long, val idle: Long)
+    private data class GpuSample(val source: String, val busy: Long, val total: Long)
 
     fun sample(showCpu: Boolean, showGpu: Boolean, showMemory: Boolean): String {
         val lines = mutableListOf<String>()
         if (showCpu) lines += readCpuLine()
         if (showGpu) lines += readGpuLine()
         if (showMemory) lines += readMemoryLine()
+        if (showCpu || showGpu || showMemory) lines += readThermalLine()
         return lines.joinToString("\\n")
     }
 
@@ -425,7 +428,7 @@ internal class PerformanceOverlayMonitor(context: Context) {
             }
         }.getOrNull()
 
-        val nowWall = SystemClock.elapsedRealtime()
+        val nowWall = SystemClock.uptimeMillis()
         val nowProcess = Process.getElapsedCpuTime()
         val wallDelta = nowWall - previousWallMs
         val processDelta = nowProcess - previousProcessCpuMs
@@ -458,32 +461,55 @@ internal class PerformanceOverlayMonitor(context: Context) {
     }
 
     private fun readGpuBusyDelta(): Int? {
-        val counterPairs = mutableListOf<Pair<Long, Long>>()
+        val candidates = mutableListOf<GpuSample>()
         val kgsl = File("/sys/class/kgsl/kgsl-3d0/gpubusy")
         runCatching {
             if (kgsl.canRead()) {
-                val values = kgsl.readText().trim().split(Regex("\\\\s+")).map { it.toLong() }
-                if (values.size >= 2) counterPairs.add(Pair(values[0], values[1]))
+                val values = kgsl.readText().trim().split(Regex("\\s+")).map { it.toLong() }
+                if (values.size >= 2) candidates += GpuSample(kgsl.absolutePath, values[0], values[1])
             }
         }
         runCatching {
             File("/sys/class/devfreq").listFiles().orEmpty()
                 .filter { it.name.contains(Regex("gpu|kgsl|mali|adreno", RegexOption.IGNORE_CASE)) }
+                .sortedBy { it.absolutePath }
                 .forEach { directory ->
                     val busy = File(directory, "busy_time")
                     val total = File(directory, "total_time")
-                    if (busy.canRead() && total.canRead())
-                        counterPairs.add(Pair(busy.readText().trim().toLong(), total.readText().trim().toLong()))
+                    if (busy.canRead() && total.canRead()) {
+                        val busyValue = busy.readText().trim().toLong()
+                        val totalValue = total.readText().trim().toLong()
+                        candidates += GpuSample(directory.absolutePath, busyValue, totalValue)
+                    }
                 }
         }
-        val current = counterPairs.firstOrNull() ?: return null
+        val current = candidates.firstOrNull { it.busy >= 0L && it.total > 0L && it.busy <= it.total }
+            ?: run { previousGpu = null; return null }
         val old = previousGpu
         previousGpu = current
-        if (old == null) return null
-        val busyDelta = current.first - old.first
-        val totalDelta = current.second - old.second
+        if (old == null || old.source != current.source) return null
+        val busyDelta = current.busy - old.busy
+        val totalDelta = current.total - old.total
         if (busyDelta < 0L || totalDelta <= 0L || busyDelta > totalDelta) return null
         return (100.0 * busyDelta / totalDelta).roundToInt().coerceIn(0, 100)
+    }
+
+    private fun readThermalLine(): String {
+        val manager = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            ?: return "Térmico N/D"
+        val status = runCatching { manager.currentThermalStatus }.getOrNull()
+            ?: return "Térmico N/D"
+        val label = when (status) {
+            PowerManager.THERMAL_STATUS_NONE -> "normal"
+            PowerManager.THERMAL_STATUS_LIGHT -> "leve"
+            PowerManager.THERMAL_STATUS_MODERATE -> "moderado"
+            PowerManager.THERMAL_STATUS_SEVERE -> "severo"
+            PowerManager.THERMAL_STATUS_CRITICAL -> "crítico"
+            PowerManager.THERMAL_STATUS_EMERGENCY -> "emergência"
+            PowerManager.THERMAL_STATUS_SHUTDOWN -> "desligamento"
+            else -> "desconhecido"
+        }
+        return "Estado térmico $label (sem temperatura em °C)"
     }
 
     private fun readMemoryLine(): String = runCatching {
@@ -499,7 +525,7 @@ internal class PerformanceOverlayMonitor(context: Context) {
         val usedPercent = if (totalMb > 0.0) (100.0 * usedMb / totalMb).roundToInt() else 0
         String.format(
             Locale.getDefault(),
-            "RAM app %.0f MB • sistema %.1f/%.1f GB (%d%%)",
+            "RAM app PSS %.0f MB • sistema usado %.1f/%.1f GB (%d%%)",
             appPssMb, usedMb / 1024.0, totalMb / 1024.0, usedPercent
         )
     }.getOrElse { "RAM N/D" }
