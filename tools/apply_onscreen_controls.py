@@ -465,7 +465,7 @@ internal class PerformanceOverlayMonitor(context: Context) {
         val kgsl = File("/sys/class/kgsl/kgsl-3d0/gpubusy")
         runCatching {
             if (kgsl.canRead()) {
-                val values = kgsl.readText().trim().split(Regex("\\s+")).map { it.toLong() }
+                val values = kgsl.readText().trim().split(Regex("\\\\s+")).map { it.toLong() }
                 if (values.size >= 2) candidates += GpuSample(kgsl.absolutePath, values[0], values[1])
             }
         }
