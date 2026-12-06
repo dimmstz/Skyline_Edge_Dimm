@@ -36,7 +36,7 @@ def strings_in(directory: Path):
     return result
 
 def placeholders(value: str):
-    return sorted(re.findall(r"%(?:[0-9]+\\$)?[0-9]*[sdif]", value))
+    return sorted(re.findall(r"%(?:[0-9]+\$)?[0-9]*[sdif]", value))
 
 base_strings = strings_in(base)
 pt_strings = strings_in(locale)
