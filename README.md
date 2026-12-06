@@ -22,6 +22,7 @@ Consulte:
 - [Correlação com fonte pública](docs/EDGE69_SOURCE_CORRELATION.md)
 - [Auditoria de recursos VFX/FPS](docs/VFX_FPS_BACKEND_AUDIT.md)
 - [Compatibilidade e desempenho Adreno 619](docs/PERFORMANCE_ADRENO_619.md)
+- [Padronização de textos e termos da interface](docs/UI_COPY_STYLE.md)
 
 ## GitHub Actions
 
