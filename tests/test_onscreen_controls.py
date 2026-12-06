@@ -111,10 +111,22 @@ for token in (
     'File("/sys/class/kgsl/kgsl-3d0/gpubusy")',
     "GPU N/D (driver não expõe contador)",
     "busyDelta > totalDelta",
+    "data class GpuSample(val source: String, val busy: Long, val total: Long)",
+    "old.source != current.source",
+    "SystemClock.uptimeMillis()",
+    "private fun readThermalLine()",
+    "manager.currentThermalStatus",
+    "Térmico N/D",
+    "sem temperatura em °C",
 ):
     assert token in performance_monitor, f"Missing real telemetry guard/source: {token}"
 assert "gpu_busy_percentage" in performance_monitor
 assert "gpu_frequency" not in performance_monitor.lower()
+assert "SystemClock.elapsedRealtime()" not in performance_monitor
+assert "HardwarePropertiesManager" not in performance_monitor, "Do not request privileged temperature access or mislabel denied data"
+assert "getDeviceTemperatures" not in performance_monitor, "Do not expose temperature values without an authorized source"
+assert "Process.getElapsedCpuTime()" in performance_monitor
+assert "Runtime.getRuntime().availableProcessors()" in performance_monitor
 for token in ("perfStatsCpu", "perfStatsGpu", "perfStatsMemory"):
     assert token in emulation_settings, f"Missing persisted telemetry setting: {token}"
 assert "performanceOverlayMonitor.sample(" in emulation_activity
