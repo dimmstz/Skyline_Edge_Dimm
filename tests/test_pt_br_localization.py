@@ -51,6 +51,15 @@ for name, translated in pt_strings.items():
             f"{placeholders(base_strings[name])} -> {placeholders(translated)}"
         )
 
+english_required = {
+    "use_docked": "Use Docked Mode",
+    "handheld_enabled": "Emulates Handheld Mode.",
+    "docked_enabled": "Emulates Docked Mode (console connected to a TV).",
+}
+for key, expected in english_required.items():
+    if base_strings.get(key) != expected:
+        raise SystemExit(f"English terminology changed for {key}: {base_strings.get(key)!r}")
+
 required = {
     "use_docked": "Modo Docked (TV)",
     "handheld_enabled": "Handheld",
