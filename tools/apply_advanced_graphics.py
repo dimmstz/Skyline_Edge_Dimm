@@ -118,7 +118,11 @@ edit("gradle/wrapper/gradle-wrapper.properties", [
 
 edit("app/src/main/res/values/strings.xml", [
     ('<string name="app_name" translatable="false">Strato Mali</string>',
-     '<string name="app_name" translatable="false">Skyline Dimm</string>')
+     '<string name="app_name" translatable="false">Skyline Dimm</string>'),
+    ('<string name="handheld_enabled">The system will emulate being in handheld mode</string>',
+     '<string name="handheld_enabled">Emulates Handheld Mode.</string>'),
+    ('<string name="docked_enabled">The system will emulate being in docked mode</string>',
+     '<string name="docked_enabled">Emulates Docked Mode (console connected to a TV).</string>')
 ])
 
 # Use a three-column library on phones, with compact fixed-height cover art.
