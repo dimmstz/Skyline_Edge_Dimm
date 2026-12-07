@@ -105,14 +105,12 @@ assert "botão flutuante" in strings.lower()
 # Telemetry must be compact, measured and honest about unavailable sensors.
 for token in (
     'File("/proc/stat")',
-    "Process.getElapsedCpuTime()",
     "ActivityManager.MemoryInfo()",
     'File("/sys/class/kgsl/kgsl-3d0/gpubusy")',
     "GPU N/D",
     "busyDelta > totalDelta",
     "data class GpuSample(val source: String, val busy: Long, val total: Long)",
     "old.source != current.source",
-    "SystemClock.uptimeMillis()",
     "private fun readTemperatureLine()",
     'File("/sys/class/thermal")',
     "Temperatura N/D",
@@ -135,6 +133,7 @@ assert "emulationSettings.perfStatsGpu" in emulation_activity
 assert "emulationSettings.perfStatsMemory" in emulation_activity
 assert "Estado térmico" not in performance_monitor
 assert "RAM PSS" not in performance_monitor
+assert "Process.getElapsedCpuTime()" not in performance_monitor
 assert "núcleos)" not in performance_monitor
 assert performance_monitor.count('append(" FPS")') == 0
 for token in ("perfStatsCpu", "perfStatsGpu", "perfStatsMemory"):
