@@ -356,15 +356,13 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
      "                        updatePerformanceStatistics()\n"
      "                        val telemetry = withContext(Dispatchers.IO) {\n"
      "                            performanceOverlayMonitor.sample(\n"
+     "                                fps,\n"
      "                                emulationSettings.perfStatsCpu,\n"
      "                                emulationSettings.perfStatsGpu,\n"
      "                                emulationSettings.perfStatsMemory\n"
      "                            )\n"
      "                        }\n"
-     "                        binding.perfStats.text = buildString {\n"
-     "                            append(\"$fps FPS\")\n"
-     "                            if (telemetry.isNotEmpty()) append('\\n').append(telemetry)\n"
-     "                        }\n"
+     "                        binding.perfStats.text = telemetry\n"
      "                    }\n"
      "                    kotlinx.coroutines.delay(1000)\n"
      "                }\n"
@@ -401,13 +399,12 @@ internal class PerformanceOverlayMonitor(context: Context) {
     private data class CpuTicks(val total: Long, val idle: Long)
     private data class GpuSample(val source: String, val busy: Long, val total: Long)
 
-    fun sample(showCpu: Boolean, showGpu: Boolean, showMemory: Boolean): String {
-        val lines = mutableListOf<String>()
-        if (showCpu) lines += readCpuLine()
-        if (showGpu) lines += readGpuLine()
-        if (showMemory) lines += readMemoryLine()
-        if (showCpu || showGpu || showMemory) lines += readThermalLine()
-        return lines.joinToString("\\n")
+    fun sample(fps: Int, showCpu: Boolean, showGpu: Boolean, showMemory: Boolean): String {
+        val cpu = if (showCpu) readCpuLine() else "CPU N/D"
+        val gpu = if (showGpu) readGpuLine() else "GPU N/D"
+        val memory = if (showMemory) readMemoryLine() else "RAM N/D"
+        val temperature = readTemperatureLine()
+        return "$fps FPS\\n$cpu\\n$gpu\\n$memory\\n$temperature"
     }
 
     private fun readCpuLine(): String {
@@ -443,13 +440,13 @@ internal class PerformanceOverlayMonitor(context: Context) {
         val appText = if (appCapacity != null && appCores != null)
             appCapacity.toString() + "% total (" + String.format(Locale.US, "%.2f", appCores) + " núcleos)"
         else "calculando"
-        return "CPU sistema $systemText • app $appText"
+        return "CPU $systemText"
     }
 
     private fun readGpuLine(): String {
         val direct = readDirectGpuPercent()
         val measured = direct ?: readGpuBusyDelta()
-        return measured?.let { "GPU $it% (carga medida)" } ?: "GPU N/D (driver não expõe contador)"
+        return measured?.let { "GPU $it%" } ?: "GPU N/D"
     }
 
     private fun readDirectGpuPercent(): Int? {
@@ -494,22 +491,22 @@ internal class PerformanceOverlayMonitor(context: Context) {
         return (100.0 * busyDelta / totalDelta).roundToInt().coerceIn(0, 100)
     }
 
-    private fun readThermalLine(): String {
-        val manager = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
-            ?: return "Térmico N/D"
-        val status = runCatching { manager.currentThermalStatus }.getOrNull()
-            ?: return "Térmico N/D"
-        val label = when (status) {
-            PowerManager.THERMAL_STATUS_NONE -> "normal"
-            PowerManager.THERMAL_STATUS_LIGHT -> "leve"
-            PowerManager.THERMAL_STATUS_MODERATE -> "moderado"
-            PowerManager.THERMAL_STATUS_SEVERE -> "severo"
-            PowerManager.THERMAL_STATUS_CRITICAL -> "crítico"
-            PowerManager.THERMAL_STATUS_EMERGENCY -> "emergência"
-            PowerManager.THERMAL_STATUS_SHUTDOWN -> "desligamento"
-            else -> "desconhecido"
+    private fun readTemperatureLine(): String {
+        val thermalRoot = File("/sys/class/thermal")
+        val zones = thermalRoot.listFiles { file ->
+            file.isDirectory && file.name.startsWith("thermal_zone")
+        } ?: return "Temperatura N/D"
+        val temperatures = zones.mapNotNull { zone ->
+            runCatching {
+                val type = File(zone, "type").readText().trim().lowercase(Locale.ROOT)
+                if (!(type.contains("cpu") || type.contains("gpu") || type.contains("soc") ||
+                      type.contains("tsens") || type.contains("ap"))) return@runCatching null
+                val raw = File(zone, "temp").readText().trim().toDoubleOrNull() ?: return@runCatching null
+                val celsius = if (raw > 1000.0) raw / 1000.0 else raw
+                celsius.takeIf { it in -20.0..150.0 }?.roundToInt()
+            }.getOrNull()
         }
-        return "Estado térmico $label (sem temperatura em °C)"
+        return temperatures.maxOrNull()?.let { "Temperatura ${it}°C" } ?: "Temperatura N/D"
     }
 
     private fun readMemoryLine(): String = runCatching {
@@ -528,8 +525,8 @@ internal class PerformanceOverlayMonitor(context: Context) {
         val usedPercent = if (totalMb > 0.0) (100.0 * usedMb / totalMb).roundToInt() else 0
         String.format(
             Locale.getDefault(),
-            "RAM PSS %.0f MB • heap Java %.0f MB • heap nativo %.0f MB • sistema %.1f/%.1f GB (%d%%)",
-            appPssMb, javaHeapUsedMb, nativeHeapAllocatedMb, usedMb / 1024.0, totalMb / 1024.0, usedPercent
+            "RAM %.1f/%.1f GB (%d%%)",
+            usedMb / 1024.0, totalMb / 1024.0, usedPercent
         )
     }.getOrElse { "RAM N/D" }
 }
