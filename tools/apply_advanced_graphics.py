@@ -510,9 +510,11 @@ internal class PerformanceOverlayMonitor(context: Context) {
         val wallDelta = wallNow - previousWallMs
         previousCpuMs = cpuNow
         previousWallMs = wallNow
-        if (wallDelta <= 0L || cpuDelta < 0L) return readSystemCpu()
-        val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
-        (100.0 * cpuDelta / (wallDelta * cores)).toInt().coerceIn(0, 100)
+        if (wallDelta <= 0L || cpuDelta < 0L) readSystemCpu()
+        else {
+            val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+            (100.0 * cpuDelta / (wallDelta * cores)).toInt().coerceIn(0, 100)
+        }
     } catch (_: Exception) { readSystemCpu() }
 
     private fun readSystemCpu(): Int? = try {
@@ -543,22 +545,25 @@ internal class PerformanceOverlayMonitor(context: Context) {
     }
 
     private fun readMemory(): String? = try {
-        val manager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return null
-        val info = ActivityManager.MemoryInfo()
-        manager.getMemoryInfo(info)
-        if (info.totalMem <= 0L) return null
-        val used = (info.totalMem - info.availMem).coerceAtLeast(0L)
-        val appInfo = Debug.MemoryInfo()
-        Debug.getMemoryInfo(appInfo)
-        val percent = (100.0 * used / info.totalMem).toInt().coerceIn(0, 100)
-        val gb = 1024.0 * 1024.0 * 1024.0
-        String.format(Locale("pt", "BR"), "%.1f/%.1f GB (%d%%)", used / gb, info.totalMem / gb, percent)
+        val manager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        if (manager == null) null else {
+            val info = ActivityManager.MemoryInfo()
+            manager.getMemoryInfo(info)
+            if (info.totalMem <= 0L) null else {
+                val used = (info.totalMem - info.availMem).coerceAtLeast(0L)
+                val appInfo = Debug.MemoryInfo()
+                Debug.getMemoryInfo(appInfo)
+                val percent = (100.0 * used / info.totalMem).toInt().coerceIn(0, 100)
+                val gb = 1024.0 * 1024.0 * 1024.0
+                String.format(Locale("pt", "BR"), "%.1f/%.1f GB (%d%%)", used / gb, info.totalMem / gb, percent)
+            }
+        }
     } catch (_: Exception) { null }
 
     private fun readSocTemperature(): Int? = try {
         val root = File("/sys/class/thermal")
-        val zones = root.listFiles { file -> file.isDirectory && file.name.startsWith("thermal_zone") } ?: return null
-        zones.mapNotNull { zone ->
+        val zones = root.listFiles { file -> file.isDirectory && file.name.startsWith("thermal_zone") }
+        if (zones == null) null else zones.mapNotNull { zone ->
             try {
                 val type = File(zone, "type").readText().trim().lowercase(Locale.ROOT)
                 if (!(type.contains("cpu") || type.contains("gpu") || type.contains("soc") ||
