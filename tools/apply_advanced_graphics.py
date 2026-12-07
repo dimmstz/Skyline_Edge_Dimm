@@ -442,7 +442,7 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
                 postDelayed(object : Runnable {
                     override fun run() {
                         updatePerformanceStatistics()
-                        // We read the kernel VmRSS value
+                        // We read the `VmRSS` value from the kernel
                         ramUsage = File("/proc/self/statm").readLines()[0].split(' ')[1].toLong() * 4096 / 1000000
                         text = "$fps FPS • $ramUsage MB"
                         postDelayed(this, 250)
