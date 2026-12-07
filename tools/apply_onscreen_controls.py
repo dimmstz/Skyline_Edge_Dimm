@@ -377,7 +377,6 @@ monitor_path.write_text("""package org.stratoemu.strato
 
 import android.app.ActivityManager
 import android.content.Context
-import android.os.SystemClock
 import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
