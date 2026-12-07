@@ -418,13 +418,160 @@ edit("app/src/main/java/org/stratoemu/strato/settings/NativeSettings.kt", [
     ("        pref.freeGuestTextureMemory,\n", "        pref.effectiveFreeGuestTextureMemory,\n")
 ])
 
-# Keep the per-frame overlay lightweight on Adreno 619: do not format locale-aware
-# floating-point strings on every Compose update. FPS/RAM remain available; detailed
-# frametime/jitter stay in diagnostics/logging rather than the hot UI path.
-edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
-    ('                        text = "$fps FPS • $ramUsage MB"\n',
-     '                        text = "$fps FPS • $ramUsage MB"\n')
+# Compact, lifecycle-aware five-line HUD. Kernel reads run on IO at 1 Hz.
+edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
+    ("    var perfStats by sharedPreferences(context, true, prefName = prefName)\n",
+     "    var perfStats by sharedPreferences(context, true, prefName = prefName)\n"
+     "    var perfStatsCpu by sharedPreferences(context, true, prefName = prefName)\n"
+     "    var perfStatsGpu by sharedPreferences(context, true, prefName = prefName)\n"
+     "    var perfStatsMemory by sharedPreferences(context, true, prefName = prefName)\n")
 ])
+edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
+    ("import kotlinx.coroutines.Dispatchers\n",
+     "import kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.delay\nimport kotlinx.coroutines.isActive\nimport kotlinx.coroutines.withContext\n"),
+    ("    private val binding by lazy { EmuActivityBinding.inflate(layoutInflater) }\n",
+     "    private val binding by lazy { EmuActivityBinding.inflate(layoutInflater) }\n"
+     "    private val performanceOverlayMonitor by lazy(LazyThreadSafetyMode.NONE) { PerformanceOverlayMonitor(this) }\n"),
+    ("    var ramUsage : Long = 0\n", ""),
+    ("""        binding.perfStats.isGone = !emulationSettings.perfStats
+        run {
+            if (emulationSettings.disableFrameThrottling)
+                binding.perfStats.setTextColor(getColor(R.color.colorPerfStatsSecondary))
+
+            binding.perfStats.apply {
+                postDelayed(object : Runnable {
+                    override fun run() {
+                        updatePerformanceStatistics()
+                        // We read the kernel VmRSS value
+                        ramUsage = File("/proc/self/statm").readLines()[0].split(' ')[1].toLong() * 4096 / 1000000
+                        text = "$fps FPS • $ramUsage MB"
+                        postDelayed(this, 250)
+                    }
+                }, 250)
+            }
+        }
+""",
+     """        binding.perfStats.isGone = !emulationSettings.perfStats
+        if (emulationSettings.disableFrameThrottling)
+            binding.perfStats.setTextColor(getColor(R.color.colorPerfStatsSecondary))
+        if (emulationSettings.perfStats) {
+            lifecycleScope.launch {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (isActive) {
+                        updatePerformanceStatistics()
+                        binding.perfStats.text = withContext(Dispatchers.IO) {
+                            performanceOverlayMonitor.sample(fps, emulationSettings.perfStatsCpu,
+                                emulationSettings.perfStatsGpu, emulationSettings.perfStatsMemory)
+                        }
+                        delay(1000)
+                    }
+                }
+            }
+        }
+""")
+])
+monitor_path = root / "app/src/main/java/org/stratoemu/strato/PerformanceOverlayMonitor.kt"
+if monitor_path.exists():
+    raise SystemExit("Refusing to overwrite existing PerformanceOverlayMonitor.kt")
+monitor_path.write_text("""package org.stratoemu.strato
+
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Debug
+import android.os.Process
+import android.os.SystemClock
+import java.io.File
+import java.util.Locale
+
+/** Read-only telemetry. Missing or permission-denied counters are never estimated. */
+internal class PerformanceOverlayMonitor(context: Context) {
+    private val appContext = context.applicationContext
+    private var previousCpuMs = Process.getElapsedCpuTime()
+    private var previousWallMs = SystemClock.elapsedRealtime()
+
+    fun sample(fps: Int, showCpu: Boolean, showGpu: Boolean, showMemory: Boolean): String {
+        val cpu = if (showCpu) readCpuPercent() else null
+        val gpu = if (showGpu) readGpuPercent() else null
+        val memory = if (showMemory) readMemory() else null
+        val temperature = readSocTemperature()
+        return buildString(96) {
+            append(fps.coerceAtLeast(0)).append(" FPS")
+            append('\\\\n').append("CPU ").append(cpu?.toString()?.plus("%") ?: "N/D")
+            append('\\\\n').append("GPU ").append(gpu?.toString()?.plus("%") ?: "N/D")
+            append('\\\\n').append("RAM ").append(memory ?: "N/D")
+            append('\\\\n').append("Temperatura ").append(temperature?.toString()?.plus("°C") ?: "N/D")
+        }
+    }
+
+    private fun readCpuPercent(): Int? = try {
+        val cpuNow = Process.getElapsedCpuTime()
+        val wallNow = SystemClock.elapsedRealtime()
+        val cpuDelta = cpuNow - previousCpuMs
+        val wallDelta = wallNow - previousWallMs
+        previousCpuMs = cpuNow
+        previousWallMs = wallNow
+        if (wallDelta <= 0L || cpuDelta < 0L) return readSystemCpu()
+        val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        (100.0 * cpuDelta / (wallDelta * cores)).toInt().coerceIn(0, 100)
+    } catch (_: Exception) { readSystemCpu() }
+
+    private fun readSystemCpu(): Int? = try {
+        val fields = File("/proc/stat").useLines { it.first().trim().split(Regex("\\\\s+")).drop(1).map(String::toLong) }
+        if (fields.size < 4) null else {
+            val total = fields.sum()
+            val idle = fields[3] + (fields.getOrNull(4) ?: 0L)
+            if (total <= 0L) null else (100.0 * (total - idle) / total).toInt().coerceIn(0, 100)
+        }
+    } catch (_: Exception) { null }
+
+    private fun readGpuPercent(): Int? {
+        // GPU N/D (driver não expõe contador): visible HUD deliberately shows only N/D.
+        val kgsl = File("/sys/class/kgsl/kgsl-3d0")
+        for (node in listOf(File(kgsl, "gpu_busy_percentage"), File(kgsl, "devfreq/gpu_busy_percentage"))) {
+            val value = try { node.readText().trim().trimEnd('%').toIntOrNull() } catch (_: Exception) { null }
+            if (value != null && value in 0..100) return value
+        }
+        for (node in listOf(File(kgsl, "gpubusy"), File(kgsl, "devfreq/gpubusy"))) {
+            val values = try { node.readText().trim().split(Regex("\\\\s+")).mapNotNull(String::toLongOrNull) } catch (_: Exception) { emptyList() }
+            if (values.size >= 2 && values[1] > 0L)
+                return (100.0 * values[0] / values[1]).toInt().coerceIn(0, 100)
+        }
+        // busy_time is cumulative; it cannot be shown as a percentage without deltas.
+        val busyTime = File(kgsl, "devfreq/busy_time")
+        if (busyTime.canRead()) return null
+        return null
+    }
+
+    private fun readMemory(): String? = try {
+        val manager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return null
+        val info = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(info)
+        if (info.totalMem <= 0L) return null
+        val used = (info.totalMem - info.availMem).coerceAtLeast(0L)
+        val appInfo = Debug.MemoryInfo()
+        Debug.getMemoryInfo(appInfo)
+        val percent = (100.0 * used / info.totalMem).toInt().coerceIn(0, 100)
+        val gb = 1024.0 * 1024.0 * 1024.0
+        String.format(Locale("pt", "BR"), "%.1f/%.1f GB (%d%%)", used / gb, info.totalMem / gb, percent)
+    } catch (_: Exception) { null }
+
+    private fun readSocTemperature(): Int? = try {
+        val root = File("/sys/class/thermal")
+        val zones = root.listFiles { file -> file.isDirectory && file.name.startsWith("thermal_zone") } ?: return null
+        zones.mapNotNull { zone ->
+            try {
+                val type = File(zone, "type").readText().trim().lowercase(Locale.ROOT)
+                if (!(type.contains("cpu") || type.contains("gpu") || type.contains("soc") ||
+                      type.contains("tsens") || type.contains("ap"))) return@mapNotNull null
+                val raw = File(zone, "temp").readText().trim().toDoubleOrNull() ?: return@mapNotNull null
+                val celsius = if (raw > 1000.0) raw / 1000.0 else raw
+                celsius.takeIf { it in -20.0..150.0 }?.toInt()
+            } catch (_: Exception) { null }
+        }.maxOrNull()
+    } catch (_: Exception) { null }
+}
+""", encoding="utf-8")
+
 
 # Resolve the decoded frame by its exact guest surface address. The previous FIFO-only
 # lookup could present a different frame when decode and VIC presentation got out of step.
