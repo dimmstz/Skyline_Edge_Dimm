@@ -377,9 +377,6 @@ monitor_path.write_text("""package org.stratoemu.strato
 
 import android.app.ActivityManager
 import android.content.Context
-import android.os.Debug
-import android.os.PowerManager
-import android.os.Process
 import android.os.SystemClock
 import java.io.File
 import java.util.Locale
@@ -392,8 +389,6 @@ import kotlin.math.roundToInt
 internal class PerformanceOverlayMonitor(context: Context) {
     private val appContext = context.applicationContext
     private var previousCpu: CpuTicks? = null
-    private var previousProcessCpuMs = Process.getElapsedCpuTime()
-    private var previousWallMs = SystemClock.uptimeMillis()
     private var previousGpu: GpuSample? = null
 
     private data class CpuTicks(val total: Long, val idle: Long)
@@ -425,21 +420,7 @@ internal class PerformanceOverlayMonitor(context: Context) {
             }
         }.getOrNull()
 
-        val nowWall = SystemClock.uptimeMillis()
-        val nowProcess = Process.getElapsedCpuTime()
-        val wallDelta = nowWall - previousWallMs
-        val processDelta = nowProcess - previousProcessCpuMs
-        previousWallMs = nowWall
-        previousProcessCpuMs = nowProcess
-        val appCores = if (wallDelta > 0L && processDelta >= 0L)
-            (processDelta.toDouble() / wallDelta.toDouble()).coerceAtLeast(0.0)
-        else null
-        val coreCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
-        val appCapacity = appCores?.let { (100.0 * it / coreCount).coerceIn(0.0, 100.0).roundToInt() }
-        val systemText = systemLoad?.toString()?.plus("%") ?: "calculando"
-        val appText = if (appCapacity != null && appCores != null)
-            appCapacity.toString() + "% total (" + String.format(Locale.US, "%.2f", appCores) + " núcleos)"
-        else "calculando"
+        val systemText = systemLoad?.toString()?.plus("%") ?: "N/D"
         return "CPU $systemText"
     }
 
@@ -510,12 +491,6 @@ internal class PerformanceOverlayMonitor(context: Context) {
     }
 
     private fun readMemoryLine(): String = runCatching {
-        val processMemory = Debug.MemoryInfo()
-        Debug.getMemoryInfo(processMemory)
-        val appPssMb = processMemory.totalPss / 1024.0
-        val runtime = Runtime.getRuntime()
-        val javaHeapUsedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024.0 * 1024.0)
-        val nativeHeapAllocatedMb = Debug.getNativeHeapAllocatedSize() / (1024.0 * 1024.0)
         val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val systemMemory = ActivityManager.MemoryInfo()
         activityManager.getMemoryInfo(systemMemory)
