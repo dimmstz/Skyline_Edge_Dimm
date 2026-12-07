@@ -102,46 +102,49 @@ for key in (
     assert f'name="{key}"' in strings, f"Missing localized resource: {key}"
 assert "botão flutuante" in strings.lower()
 
-# Telemetry must use measured counters and expose unavailable GPU readings honestly.
+# Telemetry must be compact, measured and honest about unavailable sensors.
 for token in (
     'File("/proc/stat")',
     "Process.getElapsedCpuTime()",
-    "Debug.getMemoryInfo(processMemory)",
     "ActivityManager.MemoryInfo()",
-    "Debug.getNativeHeapAllocatedSize()",
-    "runtime.totalMemory() - runtime.freeMemory()",
-    "RAM PSS %.0f MB • heap Java %.0f MB • heap nativo %.0f MB",
     'File("/sys/class/kgsl/kgsl-3d0/gpubusy")',
-    "GPU N/D (driver não expõe contador)",
+    "GPU N/D",
     "busyDelta > totalDelta",
     "data class GpuSample(val source: String, val busy: Long, val total: Long)",
     "old.source != current.source",
     "SystemClock.uptimeMillis()",
-    "private fun readThermalLine()",
-    "manager.currentThermalStatus",
-    "Térmico N/D",
-    "sem temperatura em °C",
+    "private fun readTemperatureLine()",
+    'File("/sys/class/thermal")',
+    "Temperatura N/D",
+    'return "CPU $systemText"',
+    'return measured?.let { "GPU $it%" } ?: "GPU N/D"',
+    '"RAM %.1f/%.1f GB (%d%%)"',
+    'return "$fps FPS\\n$cpu\\n$gpu\\n$memory\\n$temperature"',
 ):
-    assert token in performance_monitor, f"Missing real telemetry guard/source: {token}"
+    assert token in performance_monitor, f"Missing compact telemetry behavior/source: {token}"
 assert "gpu_busy_percentage" in performance_monitor
 assert "gpu_frequency" not in performance_monitor.lower()
-assert "SystemClock.elapsedRealtime()" not in performance_monitor
-assert "HardwarePropertiesManager" not in performance_monitor, "Do not request privileged temperature access or mislabel denied data"
-assert "getDeviceTemperatures" not in performance_monitor, "Do not expose temperature values without an authorized source"
-assert "Process.getElapsedCpuTime()" in performance_monitor
-assert "Runtime.getRuntime().availableProcessors()" in performance_monitor
-for token in ("perfStatsCpu", "perfStatsGpu", "perfStatsMemory"):
-    assert token in emulation_settings, f"Missing persisted telemetry setting: {token}"
+assert "HardwarePropertiesManager" not in performance_monitor
+assert "getDeviceTemperatures" not in performance_monitor
+assert "PowerManager" not in performance_monitor
 assert "performanceOverlayMonitor.sample(" in emulation_activity
+assert "                                fps," in emulation_activity
+assert "binding.perfStats.text = telemetry" in emulation_activity
 assert "emulationSettings.perfStatsCpu" in emulation_activity
 assert "emulationSettings.perfStatsGpu" in emulation_activity
 assert "emulationSettings.perfStatsMemory" in emulation_activity
+assert "Estado térmico" not in performance_monitor
+assert "RAM PSS" not in performance_monitor
+assert "núcleos)" not in performance_monitor
+assert performance_monitor.count('append(" FPS")') == 0
+for token in ("perfStatsCpu", "perfStatsGpu", "perfStatsMemory"):
+    assert token in emulation_settings, f"Missing persisted telemetry setting: {token}"
 preference_keys = {
     item.attrib.get("{http://schemas.android.com/apk/res-auto}key")
     for item in performance_preferences.iter()
 }
 assert {"perf_stats_cpu", "perf_stats_gpu", "perf_stats_memory"}.issubset(preference_keys)
 for key in ("perf_stats_cpu", "perf_stats_gpu", "perf_stats_memory"):
-    assert f'name="{key}"' in strings, f"Missing localized telemetry resource: {key}"
+    assert f'name="{key}"' in strings, f"Missing localized resource: {key}"
 
 print("PASS: controller settings and measured CPU/GPU/memory telemetry are wired; inaccessible GPU counters remain N/D.")
