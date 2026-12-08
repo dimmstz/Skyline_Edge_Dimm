@@ -21,13 +21,13 @@ def replace_once(path, old, new):
 main = "app/src/main/java/org/stratoemu/strato/MainActivity.kt"
 replace_once(main,
     "import android.content.Intent\n",
-    "import android.content.Intent\nimport android.content.pm.ActivityInfo\n")
+    "import android.content.Intent\n")
 replace_once(main,
     "        binding.playButton.setOnClickListener { selectedGame?.let(::launchGame) }\n        binding.detailsButton.setOnClickListener { selectedGame?.let(::selectShowGameDialog) }\n",
-    "        binding.orientationButton.setOnClickListener { toggleLibraryOrientation() }\n")
+    ")
 replace_once(main,
     "    private fun selectGame(appItem : AppItem) {\n        if (binding.swipeRefreshLayout.isRefreshing) return\n        if (selectedGameKey == appItem.key()) {\n            if (appSettings.selectAction) selectShowGameDialog(appItem) else launchGame(appItem)\n        } else {\n            updateSelectedGame(appItem)\n        }\n    }\n",
-    "    private fun selectGame(appItem : AppItem) {\n        if (binding.swipeRefreshLayout.isRefreshing) return\n        launchGame(appItem)\n    }\n\n    private fun showGameOptions(appItem : AppItem) {\n        if (binding.swipeRefreshLayout.isRefreshing) return\n        updateSelectedGame(appItem)\n        selectShowGameDialog(appItem)\n    }\n\n    private fun toggleLibraryOrientation() {\n        requestedOrientation = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)\n            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE\n    }\n")
+    "    private fun selectGame(appItem : AppItem) {\n        if (binding.swipeRefreshLayout.isRefreshing) return\n        launchGame(appItem)\n    }\n\n    private fun showGameOptions(appItem : AppItem) {\n        if (binding.swipeRefreshLayout.isRefreshing) return\n        updateSelectedGame(appItem)\n        selectShowGameDialog(appItem)\n    }\n")
 replace_once(main,
     "    private fun AppItem.toViewItem() = AppViewItem(layoutType, this, ::selectGame, ::selectShowGameDialog) { selectedGameKey == it.key() }\n",
     "    private fun AppItem.toViewItem() = AppViewItem(layoutType, this, ::selectGame, ::showGameOptions) { selectedGameKey == it.key() }\n")
@@ -51,25 +51,6 @@ parent = next((p for p in root_node.iter() if featured in list(p)), None)
 if parent is None:
     raise SystemExit("main_activity.xml: featured_panel parent not found")
 parent.remove(featured)
-# Add a compact orientation toggle immediately after the Strato Mali title and before search.
-ns = "{http://schemas.android.com/apk/res/android}"
-appbar = root_node.find(".//{http://schemas.android.com/apk/res-auto}x") if False else None
-title = next((e for e in root_node.iter() if e.tag == "TextView" and e.attrib.get(ns+"text") == " Mali"), None)
-if title is None:
-    raise SystemExit("main_activity.xml: Strato Mali title anchor not found")
-parent = next(p for p in root_node.iter() if title in list(p))
-button = ET.Element("ImageButton", {
-    ns+"id": "@+id/orientation_button",
-    ns+"layout_width": "40dp",
-    ns+"layout_height": "40dp",
-    ns+"layout_marginEnd": "8dp",
-    ns+"background": "@drawable/mali_circle_button",
-    ns+"contentDescription": "Alternar orientação da biblioteca",
-    ns+"padding": "10dp",
-    ns+"src": "@android:drawable/ic_menu_rotate",
-    ns+"tint": "@color/mali_text"
-})
-parent.insert(list(parent).index(title)+1, button)
 # Preserve the log action in the header after removing its old featured-panel container.
 log_button = ET.Element("ImageButton", {
     ns+"id": "@+id/log_icon",
@@ -94,11 +75,11 @@ check_root = check_tree.getroot()
 required_ids = {
     'app_bar_layout', 'app_list', 'library_dock', 'nav_games', 'nav_install',
     'nav_add', 'swipe_refresh_layout', 'search_bar', 'search_icon',
-    'settings_icon', 'rom_placeholder', 'orientation_button', 'log_icon'
+    'settings_icon', 'rom_placeholder', 'log_icon'
 }
 actual_ids = {value.rsplit('/', 1)[-1] for element in check_root.iter()
               for key, value in element.attrib.items() if key == ns + 'id'}
 missing_ids = sorted(required_ids - actual_ids)
 if missing_ids:
     raise SystemExit('main_activity.xml lost required view IDs: ' + ', '.join(missing_ids))
-print("Applied Strato Mali library UI: single-tap launch, long-press game actions, removed featured action pills, and header orientation toggle.")
+print("Applied Strato Mali library UI: single-tap launch, long-press game actions, and removed featured action pills.")
