@@ -85,24 +85,7 @@ log_button = ET.Element("ImageButton", {
 search = next((e for e in root_node.iter() if e.tag == "ImageButton" and e.attrib.get(ns+"id") == "@+id/search_icon"), None)
 if search is None:
     raise SystemExit("main_activity.xml: search_icon anchor not found")
-parent.insert(list(parent).index(title) + 2, log_button)
-
-# Move the original search view (do not duplicate its ID) to the CoordinatorLayout
-# as a floating action above the bottom library dock.
-search_parent = next((p for p in root_node.iter() if search in list(p)), None)
-if search_parent is None:
-    raise SystemExit("main_activity.xml: search_icon parent not found")
-search_parent.remove(search)
-search.set(ns+"layout_width", "52dp")
-search.set(ns+"layout_height", "52dp")
-search.set(ns+"layout_gravity", "bottom|end")
-search.set(ns+"layout_marginEnd", "22dp")
-search.set(ns+"layout_marginBottom", "104dp")
-search.set(ns+"elevation", "8dp")
-search.set(ns+"padding", "13dp")
-search.set(ns+"background", "@drawable/mali_circle_button")
-root_node.append(search)
-
+parent.insert(list(parent).index(search), log_button)
 ET.indent(tree, space="    ")
 tree.write(layout, encoding="utf-8", xml_declaration=True)
 # Fail closed if the rewrite removed or renamed any views still referenced by MainActivity.
@@ -118,11 +101,4 @@ actual_ids = {value.rsplit('/', 1)[-1] for element in check_root.iter()
 missing_ids = sorted(required_ids - actual_ids)
 if missing_ids:
     raise SystemExit('main_activity.xml lost required view IDs: ' + ', '.join(missing_ids))
-search_views = [e for e in check_root.iter() if e.attrib.get(ns + 'id') == '@+id/search_icon']
-if len(search_views) != 1:
-    raise SystemExit(f'main_activity.xml must contain exactly one search_icon, found {len(search_views)}')
-if search_views[0] not in list(check_root):
-    raise SystemExit('main_activity.xml: floating search_icon must be a direct CoordinatorLayout child')
-if search_views[0].attrib.get(ns + 'layout_gravity') != 'bottom|end':
-    raise SystemExit('main_activity.xml: floating search_icon has invalid gravity')
-print("Applied Strato Mali library UI: single-tap launch, long-press game actions, removed featured action pills, header orientation toggle, and floating bottom-right search control.")
+print("Applied Strato Mali library UI: single-tap launch, long-press game actions, removed featured action pills, and header orientation toggle.")
