@@ -48,6 +48,7 @@ if parent is None:
     raise SystemExit("main_activity.xml: featured_panel parent not found")
 parent.remove(featured)
 # Preserve the log action in the header after removing its old featured-panel container.
+ns = "{http://schemas.android.com/apk/res/android}"
 log_button = ET.Element("ImageButton", {
     ns+"id": "@+id/log_icon",
     ns+"layout_width": "40dp",
