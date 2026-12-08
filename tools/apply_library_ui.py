@@ -19,12 +19,8 @@ def replace_once(path, old, new):
     p.write_text(s.replace(old, new, 1), encoding="utf-8")
 
 main = "app/src/main/java/org/stratoemu/strato/MainActivity.kt"
-replace_once(main,
-    "import android.content.Intent\n",
-    "import android.content.Intent\n")
-replace_once(main,
-    "        binding.playButton.setOnClickListener { selectedGame?.let(::launchGame) }\n        binding.detailsButton.setOnClickListener { selectedGame?.let(::selectShowGameDialog) }\n",
-    ")
+
+
 replace_once(main,
     "    private fun selectGame(appItem : AppItem) {\n        if (binding.swipeRefreshLayout.isRefreshing) return\n        if (selectedGameKey == appItem.key()) {\n            if (appSettings.selectAction) selectShowGameDialog(appItem) else launchGame(appItem)\n        } else {\n            updateSelectedGame(appItem)\n        }\n    }\n",
     "    private fun selectGame(appItem : AppItem) {\n        if (binding.swipeRefreshLayout.isRefreshing) return\n        launchGame(appItem)\n    }\n\n    private fun showGameOptions(appItem : AppItem) {\n        if (binding.swipeRefreshLayout.isRefreshing) return\n        updateSelectedGame(appItem)\n        selectShowGameDialog(appItem)\n    }\n")
