@@ -1,40 +1,83 @@
 # Skyline Dimm
 
-[![Android CI and Release](https://github.com/dimmstz/Skyline_Edge_Dimm/actions/workflows/android-build.yml/badge.svg?branch=main)](https://github.com/dimmstz/Skyline_Edge_Dimm/actions/workflows/android-build.yml)
+[![Android CI and Release](https://github.com/dimmstz/Skyline_Edge_Dimm/actions/workflows/android-build.yml/badge.svg?branch=master)](https://github.com/dimmstz/Skyline_Edge_Dimm/actions/workflows/android-build.yml)
 [![Latest Release](https://img.shields.io/github/v/release/dimmstz/Skyline_Edge_Dimm?display_name=tag)](https://github.com/dimmstz/Skyline_Edge_Dimm/releases)
 
-Projeto de reconstrução e estudo do aplicativo Skyline Edge 69 para Android. O repositório contém atualmente uma base Android mínima, documentação da análise do APK e automação de compilação. **Ainda não é uma reconstrução funcional do emulador.**
+Projeto independente de reconstrução e estudo do Skyline Edge 69 para Android. O repositório contém uma base Android mínima, ferramentas de análise do APK, patches para uma fonte pública Strato/Skyline e automação de compilação.
 
-## Estado do projeto
+> **Estado atual:** o aplicativo Android da raiz ainda é um scaffold de diagnóstico. A build nativa Strato/Skyline é produzida separadamente; a presença de `libskyline.so` nesse APK não significa que o scaffold já esteja integrado ao núcleo. Ainda não é uma versão final funcional do emulador.
 
-- APK de referência analisado: `edge-69.apk`, 27.103.127 bytes.
-- SHA-256 do APK: `354b06220688bd1a8cfe8cece607b2005e09f892f2cc49070edbe3ae46404ae`.
-- 1.544 entradas ZIP identificadas na extração local.
-- DEX principal: `classes.dex`.
-- Bibliotecas ARM64 encontradas: `libskyline.so`, `libhook_impl.so`, `libmain_hook.so`, `libgsl_alloc_hook.so`, `libfile_redirect_hook.so` e `librenderscript-toolkit.so`.
-- Package ID atual da base: `com.dimm.skyline`.
-- Min SDK: Android 6.0 (API 23); compile/target SDK: API 35.
-- JDK: 17; Gradle usado no CI: 8.9.
+## Estado técnico
 
-A tela Kotlin atual é uma implementação nova de diagnóstico. Não é código original recuperado do APK. Foi encontrada uma correspondência dos 19 pontos JNI exportados com a base pública Skyline; veja [a correlação de código-fonte](docs/EDGE69_SOURCE_CORRELATION.md). Essa base é antiga e ainda precisa ser compilada e validada antes da integração.
+- Identidade Android do projeto: `com.dimm.skyline`.
+- SDK de compilação/alvo: API 35.
+- JDK: 17; Gradle do CI: 8.9.
+- A fonte nativa de referência é fixada no workflow por commit, para tornar as builds reproduzíveis.
+- A integração JNI, a interface de emulação e a execução de jogos precisam ser concluídas e validadas em aparelho.
+- Os testes automatizados de vídeo/Vulkan não substituem testes visuais e de desempenho no Galaxy M23.
 
-Consulte [APK_REVERSE_ENGINEERING.md](APK_REVERSE_ENGINEERING.md) para os achados técnicos iniciais, [docs/EDGE69_REVERSE_ENGINEERING.md](docs/EDGE69_REVERSE_ENGINEERING.md) para o mapeamento DEX/JNI/ELF e [docs/EDGE69_SOURCE_CORRELATION.md](docs/EDGE69_SOURCE_CORRELATION.md) para a comparação com a implementação pública. O script [tools/edge69_apk_audit.py](tools/edge69_apk_audit.py) reproduz a auditoria estrutural usando Python padrão.
+Consulte:
+- [Análise estrutural do APK](APK_REVERSE_ENGINEERING.md)
+- [Mapeamento DEX/JNI/ELF](docs/EDGE69_REVERSE_ENGINEERING.md)
+- [Correlação com fonte pública](docs/EDGE69_SOURCE_CORRELATION.md)
+- [Auditoria de recursos VFX/FPS](docs/VFX_FPS_BACKEND_AUDIT.md)
+- [Compatibilidade e desempenho Adreno 619](docs/PERFORMANCE_ADRENO_619.md)
 
-## Downloads
+## GitHub Actions
 
-A cada execução válida do workflow, o GitHub Actions publica um artefato ZIP com:
+Workflow principal: [`.github/workflows/android-build.yml`](.github/workflows/android-build.yml).
 
-| Arquivo | Finalidade |
+### Quando executa
+
+- Push para qualquer branch.
+- Pull request para qualquer branch.
+- Execução manual em **Actions → Android CI and Release → Run workflow**.
+
+A CI padrão compila o scaffold Android e executa os testes unitários. Ela não publica Releases em branches de desenvolvimento nem em pull requests.
+
+### Artefatos da CI
+
+O artefato `SkylineDimm-Android-<run number>` pode conter:
+
+| Arquivo | Descrição |
 |---|---|
-| `SkylineDimm-debug.apk` | APK de depuração assinado automaticamente pelo Android Gradle Plugin; indicado para instalação e teste. |
-| `SkylineDimm-release.apk` | APK de release. Será assinado se as credenciais de assinatura estiverem configuradas; caso contrário, ficará sem assinatura. |
-| `SkylineDimm-release.aab` | Android App Bundle, assinado quando as credenciais estiverem configuradas. |
-| `SHA256SUMS.txt` | Hash SHA-256 dos arquivos publicados. |
-| `SIGNING_STATUS.txt` | Informa se a variante release foi assinada. |
+| `SkylineDimm-debug.apk` | APK de depuração para testes locais. |
+| `SkylineDimm-release.apk` | Variante release do scaffold; pode estar sem assinatura persistente. |
+| `SkylineDimm-release.aab` | Android App Bundle do scaffold; não representa ainda o emulador integrado. |
+| `DEBUG-METADATA.txt` / `RELEASE-METADATA.txt` | Identidade e versão extraídas dos pacotes. |
+| `SHA256SUMS.txt` | Hashes SHA-256 dos artefatos. |
+| `SIGNING_STATUS.txt` | Situação da assinatura. |
 
-Os artefatos temporários de Actions expiram após 30 dias. Releases criadas por tag permanecem na página [Releases](https://github.com/dimmstz/Skyline_Edge_Dimm/releases).
+Os artefatos temporários expiram conforme a retenção configurada no workflow.
 
-**Atenção:** sem assinatura de release configurada, use o APK debug para testar no aparelho. O APK release sem assinatura não pode ser instalado diretamente e o AAB não está pronto para publicação na Play Store.
+### Build nativa Strato/Skyline (APK do emulador)
+
+A build nativa ARM64 é a compilação destinada a gerar o APK do emulador. **Ela agora é executada automaticamente em todo push de branch e em pull requests**, inclusive nas branches de desenvolvimento. Também pode ser iniciada manualmente marcando `build_reference_core`.
+
+O job baixa a revisão fixa da fonte Strato/Skyline, aplica os patches Dimm, executa os testes automatizados de vídeo/Vulkan e compila `SkylineDimm-M23-ARM64.apk`. O artefato correto é `Skyline-Dimm-Advanced-Graphics-Video-APK`.
+
+Atenção: `SkylineDimm-release.apk` dentro de `SkylineDimm-Android-<run number>` é apenas o scaffold Android e **não** é o APK nativo do emulador. Para testar o emulador, baixe o artefato nativo acima. Pull requests executam a CI rápida; o build nativo é feito no push da branch de origem.
+
+### Publicação de Releases
+
+A publicação automática é restrita a builds na `master` e exige assinatura persistente configurada. A CI de PR e de branches de desenvolvimento não recebe permissão para publicar releases.
+
+Antes de uma nova publicação, atualize em conjunto os três valores em `version.properties`:
+
+- `VERSION_NAME`: versão Android.
+- `VERSION_CODE`: inteiro positivo, sempre crescente.
+- `RELEASE_TAG`: deve ser exatamente `v${VERSION_NAME}`.
+
+O workflow recusa publicar se a tag já existir. Isso evita mover ou sobrescrever acidentalmente uma versão publicada.
+
+Configure os seguintes GitHub Actions Secrets em **Settings → Secrets and variables → Actions** para assinatura persistente:
+
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_STORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+Nunca adicione keystore, senhas, firmware, prod.keys ou title.keys ao repositório, logs ou artefatos. Builds assinadas com chave temporária são apenas para teste e não podem atualizar instalações assinadas com outra chave.
 
 ## Compilar localmente
 
@@ -43,122 +86,44 @@ Requisitos: JDK 17, Android SDK com plataforma 35 e Build Tools 35.0.0, Gradle 8
 Na raiz do repositório:
 
 ```bash
-gradle --version
 gradle --no-daemon clean testDebugUnitTest assembleDebug assembleRelease bundleRelease
 ```
 
-Saídas principais:
-
+Saídas:
 - `app/build/outputs/apk/debug/app-debug.apk`
-- `app/build/outputs/apk/release/app-release-unsigned.apk` (quando não há assinatura)
+- `app/build/outputs/apk/release/`
 - `app/build/outputs/bundle/release/app-release.aab`
 
-## GitHub Actions: fluxo completo
-
-Arquivo: [`.github/workflows/android-build.yml`](.github/workflows/android-build.yml)
-
-O workflow executa automaticamente em:
-
-- Push para `main`.
-- Pull requests.
-- Push de tags no padrão `v*`.
-- Execução manual em **Actions → Android CI and Release → Run workflow**.
-
-Etapas do pipeline:
-
-1. Checkout do código.
-2. Configuração do JDK 17.
-3. Instalação/verificação das Android Command-line Tools e SDK API 35.
-4. Configuração do Gradle 8.9.
-5. Execução dos testes unitários disponíveis.
-6. Compilação APK debug, APK release e AAB.
-7. Validação dos arquivos, Manifest, estrutura AAB e assinatura quando habilitada.
-8. Geração dos hashes SHA-256.
-9. Upload dos artefatos.
-10. Publicação de GitHub Release quando executado por uma tag `v*` ou quando solicitado no disparo manual.\n11. Auditoria opcional do APK Edge 69 quando a execução manual recebe `apk_url`; o JSON é anexado aos artefatos.
-
-### Criar uma tag e uma Release
-
-Opção automática pelo GitHub:
-
-1. Abra a aba **Actions** do repositório.
-2. Selecione **Android CI and Release**.
-3. Clique em **Run workflow** na branch `main`.
-4. Marque `publish_release`.
-5. Informe a tag, por exemplo `v0.1.0`.
-6. Execute. O workflow compila, cria a tag caso ainda não exista e publica APK, AAB e checksums.
-
-### Executar a engenharia reversa do APK Edge 69
-
-1. Disponibilize o arquivo original `edge-69.apk` como asset de uma GitHub Release pública que você tenha autorização para usar.
-2. Copie a URL direta do asset (não a página HTML da Release).
-3. Em **Actions → Android CI and Release → Run workflow**, cole a URL no campo opcional `apk_url`.
-4. O pipeline executa a auditoria DEX/ELF e o JADX 1.5.7, gerando `edge69-audit.json` e `jadx-source.zip` nos artefatos da execução.
-
-Para compilar também a base pública Skyline de referência, marque `build_reference_core` no mesmo formulário manual. Essa compilação é longa, usa uma revisão fixa e todos os submódulos Git, e publica um artefato separado `Skyline-Reference-Core-APK`. Ela não substitui a build do Skyline Dimm nem publica uma Release.
-
-O APK não é armazenado no repositório. A etapa de decompilação só é executada quando `apk_url` é preenchido.
-
-Também é possível criar e enviar uma tag Git manualmente:
-
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-O push da tag dispara o pipeline e publica os arquivos na Release correspondente.
-
-Para solicitar uma versão a partir de um commit na branch `main`, use a mensagem de commit no formato `release: v0.1.0`. Após a build e as validações, o workflow cria a tag e a GitHub Release automaticamente. A versão deve seguir o padrão semântico `vMAJOR.MINOR.PATCH`.
-
-### Assinatura estável para releases (recomendado)
-
-Para distribuir atualizações instaláveis sobre versões anteriores ou publicar na Play Store, configure os seguintes **GitHub Actions Secrets** em **Settings → Secrets and variables → Actions**:
-
-- `ANDROID_KEYSTORE_BASE64`: arquivo keystore codificado em Base64.
-- `ANDROID_STORE_PASSWORD`: senha do keystore.
-- `ANDROID_KEY_ALIAS`: alias da chave.
-- `ANDROID_KEY_PASSWORD`: senha da chave.
-
-Exemplo local para converter o keystore em Base64:
-
-```bash
-base64 -w 0 release-key.jks
-```
-
-Nunca coloque keystore, senhas ou chaves privadas no Git. Sem esses quatro secrets, o pipeline continua compilando e publica o APK debug assinado para testes, mas a variante release fica sem assinatura. Use sempre o mesmo keystore para manter a possibilidade de atualização entre versões.
-
-## Estrutura
+## Estrutura principal
 
 ```text
 .
-├── .github/workflows/android-build.yml
+├── .github/workflows/
+│   ├── android-build.yml
+│   └── cleanup-actions.yml
 ├── app/
 │   ├── build.gradle.kts
 │   └── src/main/
-│       ├── AndroidManifest.xml
-│       └── java/com/dimm/skyline/MainActivity.kt
+├── docs/
+├── tests/
+├── third_party/
+├── tools/
+├── version.properties
 ├── APK_ANALYSIS.json
-├── APK_REVERSE_ENGINEERING.md
-├── build.gradle.kts
-├── gradle.properties
-└── settings.gradle.kts
+└── README.md
 ```
 
-## Próximas etapas de engenharia reversa
+## Próximas etapas
 
-1. Decompilar o DEX e revisar as classes principais.
-2. Decodificar Manifest e recursos Android do APK.
-3. Mapear JNI, símbolos e dependências de `libskyline.so`.
-4. Comparar os componentes com fontes Skyline compatíveis e respeitar suas licenças.
-5. Reintegrar módulos progressivamente.
-6. Concluir a decompilação de bytecode e análise da biblioteca nativa stripped.\n7. Integrar o núcleo real ao app Android (Kotlin/JNI/C++/Vulkan), substituindo o scaffold atual.\n8. Validar inicialização, drivers gráficos, FPS sustentado, frametime, temperatura e execução de jogos no Galaxy M23.
+1. Integrar o núcleo nativo ao aplicativo Android (Kotlin/JNI/C++/Vulkan).
+2. Implementar seleção e execução de jogos com acesso SAF/URI sem cópias desnecessárias.
+3. Integrar firmware e configurações de forma segura, sem armazenar ou publicar chaves privadas.
+4. Validar decodificação de vídeo, controles, áudio e renderização.
+5. Medir FPS, frametime, memória e temperatura no Galaxy M23 e em GPUs Mali.
+6. Só então declarar uma versão funcional e promover os artefatos para distribuição.
 
 ## Licenças e atribuições
 
-Este repositório ainda não declara uma licença global para os arquivos novos. O APK de referência e suas bibliotecas podem ter direitos e condições de redistribuição próprios. Não publique binários extraídos sem confirmar que possui autorização.
+O repositório inclui componentes e patches com licenças distintas. Preserve os avisos de copyright e os arquivos de licença de cada dependência. A presença de uma licença em um componente não concede automaticamente direitos sobre o APK de referência ou sobre bibliotecas de terceiros.
 
-Um espelho público da família Skyline consultado durante a análise declara MPL-2.0; isso não significa que todos os componentes do APK Edge 69 tenham a mesma licença. Preserve os avisos de copyright e licenças de cada componente utilizado.
-
-## Aviso
-
-Skyline Dimm é um projeto independente de estudo e reconstrução. Não é afiliado nem endossado pelos autores originais do Skyline ou por fabricantes de dispositivos.
+Skyline Dimm é um projeto independente, sem afiliação ou endosso dos autores originais do Skyline ou de fabricantes de dispositivos.

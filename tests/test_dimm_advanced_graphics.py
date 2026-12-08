@@ -78,8 +78,26 @@ checks = {
                                             ["performanceProfile", "effectiveResolutionScale", "effectiveMipmapLodBias", "effectiveMaxAnisotropy"]),
     "Native profile values reach Vulkan settings": ("app/src/main/java/org/stratoemu/strato/settings/NativeSettings.kt",
                                                      ["pref.effectiveResolutionScale", "pref.effectiveMipmapLodBias", "pref.effectiveMaxAnisotropy", "pref.performanceProfile"]),
-    "Lightweight per-frame performance overlay": ("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt",
-                                                   ["$fps FPS", "$ramUsage MB"]),
+    "Lifecycle-aware performance overlay with real telemetry": ("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt",
+                                                   ["performanceOverlayMonitor.sample(",
+                                                    "emulationSettings.perfStatsCpu",
+                                                    "emulationSettings.perfStatsGpu",
+                                                    "emulationSettings.perfStatsMemory",
+                                                    "lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED)"]),
+    "CPU, GPU and memory telemetry implementation": ("app/src/main/java/org/stratoemu/strato/PerformanceOverlayMonitor.kt",
+                                                   ['File("/proc/stat")',
+                                                    'File("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage")',
+                                                    'File("/sys/class/kgsl/kgsl-3d0/gpubusy")',
+                                                    "ActivityManager.MemoryInfo()",
+                                                    'File("/sys/class/thermal")',
+                                                    '"GPU N/D"', '"Temperatura N/D"']),
+    "Five-line compact HUD and honest unavailable readings": ("app/src/main/java/org/stratoemu/strato/PerformanceOverlayMonitor.kt",
+                                                   ['return "$fps FPS\\n$cpu\\n$gpu\\n$memory\\n$temperature"',
+                                                    '"CPU $systemText"', '"GPU $it%"',
+                                                    '"RAM %.1f/%.1f GB (%d%%)"',
+                                                    '"Temperatura ${it}°C"', '"N/D"']),
+    "Low-overhead lifecycle polling": ("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt",
+                                       ["lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED)", "withContext(Dispatchers.IO)", "delay(1000)"]),
     "Three-column phone game library": ("app/src/main/java/org/stratoemu/strato/MainActivity.kt",
                                          ["if (widthDp < 600f) 3", "coerceAtLeast(3)"]),
     "Compact standard game covers": ("app/src/main/res/layout/app_item_grid.xml",
@@ -222,5 +240,96 @@ for label, (path, needles) in opacity_checks.items():
     missing = [needle for needle in needles if needle not in source]
     if missing:
         raise SystemExit(f"{label}: missing implementation: {missing}")
+
+main_view_model = read("app/src/main/java/org/stratoemu/strato/MainViewModel.kt")
+if "get() = _stateData.value ?: MainState.Loading" not in main_view_model:
+    raise SystemExit("MainViewModel LiveData getter must provide a non-null Loading fallback")
+if "MutableLiveData<MainState>(MainState.Loading)" not in main_view_model:
+    raise SystemExit("MainViewModel LiveData must be initialized with a non-null Loading state")
+if "private var isLoadingRoms = false" not in main_view_model:
+    raise SystemExit("ROM scan must use a dedicated execution lock")
+if "if (isLoadingRoms)" not in main_view_model:
+    raise SystemExit("ROM scan must not be blocked by the initial Loading UI state")
+if "if (state == MainState.Loading)" in main_view_model:
+    raise SystemExit("Initial Loading UI state must not suppress the first ROM scan")
+if "finally {\n                isLoadingRoms = false" not in main_view_model:
+    raise SystemExit("ROM scan lock must be released after success, failure or cached load")
+
+if "if (value != null) _stateData.postValue(value)" in main_view_model:
+    raise SystemExit("MainViewModel must not rely on nullable platform-type checks to satisfy LiveData lint")
+
+# Firmware import must accept nested ZIP layouts without replacing the installed
+# firmware until all NCA files have been staged and validated.
+firmware_preference = read("app/src/main/java/org/stratoemu/strato/preference/FirmwareImportPreference.kt")
+if "FirmwareInstaller.install(context, uri)" not in firmware_preference:
+    raise SystemExit("Settings firmware import must use the transactional installer")
+if "fetchFirmwareVersion(" in firmware_preference or "extractFonts(" in firmware_preference:
+    raise SystemExit("Settings firmware import must not call JNI directly")
+if "firmwarePath.deleteRecursively()" in firmware_preference:
+    raise SystemExit("Settings firmware import must not delete installed firmware before validation")
+if "CoroutineScope(Dispatchers.Main).launch {" not in firmware_preference:
+    raise SystemExit("Firmware preference updates and result messages must run on the Android main thread")
+if "Snackbar.make((context as SettingsActivity).binding.root, R.string.import_firmware_success" not in firmware_preference:
+    raise SystemExit("Firmware success notification must be dispatched to the main thread")
+
+firmware_installer = read("app/src/main/java/org/stratoemu/strato/setup/FirmwareInstaller.kt")
+for required in ("flattenFirmwareArchives(stagedFirmware)", "root.walkTopDown()",
+                 'it.extension.equals("nca", true)', "duplicate NCA filename",
+                 "fetchFirmwareVersion(stagedFirmware.path, keys)",
+                 "DirectoryTransaction.replace("):
+    if required not in firmware_installer:
+        raise SystemExit(f"Firmware import safety check missing: {required}")
+
+# Outdated keys must be reported by the native reader without allowing a C++
+# exception to unwind through JNI. Kotlin must reject the sentinel before fonts
+# are extracted or the previous firmware is replaced.
+loader_jni = read("app/src/main/cpp/loader_jni.cpp")
+for required in ('try {', 'catch (skyline::loader::loader_exception &error)',
+                 'NewStringUTF("-1")'):
+    if required not in loader_jni:
+        raise SystemExit(f"Firmware JNI outdated-key guard missing: {required}")
+if 'version == "-1"' not in firmware_installer:
+    raise SystemExit("Firmware installer must reject the outdated-key sentinel")
+if "Installed prod.keys are outdated for this firmware" not in firmware_installer:
+    raise SystemExit("Firmware installer must explain outdated prod.keys")
+if "failureMessage = error.message" not in firmware_preference:
+    raise SystemExit("Firmware import must show the native validation error to the user")
+
+# Firmware scanning must read only NCA headers until the target archive is known.
+# This prevents every unrelated NCA from entering section decryption/key lookup.
+for required in (
+    "NCA headerNca{backing, keyStore, false, nullptr, true}",
+    "headerNca.header.programId != systemVersionProgramId",
+    "headerNca.header.programId < firstFontProgramId",
+    "const auto rightsIdEmpty{headerNca.header.rightsId == skyline::crypto::KeyStore::Key128{}}",
+    "keyStore->titleKek[keyGeneration]",
+    "keyStore->areaKeyApplication",
+    "keyStore->areaKeyOcean",
+    "keyStore->areaKeySystem",
+    "if (!hasRequiredKeys)",
+    "NCA nca{backing, keyStore}",
+):
+    if required not in loader_jni:
+        raise SystemExit(f"Firmware header-only NCA scan missing: {required}")
+if loader_jni.count("NCA headerNca{backing, keyStore, false, nullptr, true}") != 2:
+    raise SystemExit("Both firmware-version and font scans must use header-only NCA parsing")
+
+# Both ROM metadata parsing and game launch must use the same seekable-FD
+# adapter, so SAF pipe/proxy descriptors from removable storage get a fallback.
+rom_file = read("app/src/main/java/org/stratoemu/strato/loader/RomFile.kt")
+for required in ("openSeekableRomDescriptor", "Os.lseek(", "OsConstants.SEEK_END",
+                 "File.createTempFile(", "source.copyTo(target, 1024 * 1024)",
+                 "ParcelFileDescriptor.open(staged, ParcelFileDescriptor.MODE_READ_ONLY)"):
+    if required not in rom_file:
+        raise SystemExit(f"Seekable ROM descriptor fallback missing: {required}")
+if "openSeekableRomDescriptor(context, uri).use" not in rom_file:
+    raise SystemExit("ROM metadata parsing bypasses the seekable descriptor fallback")
+
+emulation_activity = read("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt")
+if "openSeekableRomDescriptor(this, rom)" not in emulation_activity:
+    raise SystemExit("Game launch bypasses the seekable descriptor fallback")
+if "import org.stratoemu.strato.loader.openSeekableRomDescriptor" not in emulation_activity:
+    raise SystemExit("Game launch is missing the seekable descriptor helper import")
+
 
 print(f"PASS: {len(checks)} end-to-end graphics/video integration checks.")

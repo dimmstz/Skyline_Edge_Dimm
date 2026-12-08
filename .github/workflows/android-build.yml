@@ -3,12 +3,7 @@ name: Android CI and Release
 on:
   push:
     branches:
-      - master
-      - main
-      - fix/re4-video-decoder
-      - feat/advanced-graphics-video-m23
-    tags:
-      - "v*"
+      - "**"
   pull_request:
   workflow_dispatch:
     inputs:
@@ -24,12 +19,12 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   # Serialize per branch/PR and cancel stale commits so one branch does not compile duplicate native APKs.
   # A push to master revalidates release signing secrets and refreshes the canonical APK/AAB release.
-  group: skyline-android-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
+  group: skyline-android-${{ github.repository }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -39,13 +34,17 @@ jobs:
       version_name: ${{ steps.version.outputs.version_name }}
       version_code: ${{ steps.version.outputs.version_code }}
       release_tag: ${{ steps.version.outputs.release_tag }}
-    if: ${{ github.ref_type != 'tag' && github.event_name != 'pull_request' }}
+      persistent_signing: ${{ steps.signing.outputs.persistent }}
+    if: ${{ github.ref_type != 'tag' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Verify workflow and release contracts
+        run: python3 tests/test_workflow_contract.py
 
       - name: Resolve canonical Android release version
         id: version
@@ -56,6 +55,7 @@ jobs:
           [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]
           [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$RELEASE_TAG" == "v$VERSION_NAME" ]]
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
@@ -117,6 +117,8 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Configure release signing (optional)
+        id: signing
+        if: ${{ github.event_name != 'pull_request' }}
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -126,6 +128,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "persistent=false" >> "$GITHUB_OUTPUT"
             echo "Release signing secrets not configured; release outputs will be unsigned."
             exit 0
           fi
@@ -135,6 +138,8 @@ jobs:
           KEYSTORE_PATH="$RUNNER_TEMP/skyline-release.jks"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_STORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          echo "persistent=true" >> "$GITHUB_OUTPUT"
           {
             echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
             echo "ANDROID_STORE_PASSWORD=$ANDROID_STORE_PASSWORD"
@@ -200,12 +205,18 @@ jobs:
           cp "$RELEASE_APK" dist/SkylineDimm-release.apk
           cp "$RELEASE_AAB" dist/SkylineDimm-release.aab
 
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$DEBUG_APK" >/dev/null
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RELEASE_APK" >/dev/null
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$DEBUG_APK" > dist/DEBUG-METADATA.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RELEASE_APK" > dist/RELEASE-METADATA.txt
+          grep -q "package: name='com.dimm.skyline'" dist/RELEASE-METADATA.txt
+          grep -q "versionCode='${{ steps.version.outputs.version_code }}'" dist/RELEASE-METADATA.txt
+          grep -q "versionName='${{ steps.version.outputs.version_name }}'" dist/RELEASE-METADATA.txt
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$DEBUG_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$RELEASE_APK"
           unzip -t "$RELEASE_AAB" >/dev/null
 
           if [ -n "${ANDROID_KEYSTORE_PATH:-}" ]; then
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/SkylineDimm-release.apk
+            jarsigner -verify dist/SkylineDimm-release.aab
             printf '%s\\n' "Release APK/AAB signed with configured repository secrets." > dist/SIGNING_STATUS.txt
           else
             printf '%s\\n' "Release APK/AAB are unsigned. Install the signed debug APK for local testing, or configure the four signing secrets." > dist/SIGNING_STATUS.txt
@@ -227,7 +238,7 @@ jobs:
   publish-android-release:
     name: Publish verified Android APK and AAB
     needs: [build]
-    if: ${{ success() && github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') }}
+    if: ${{ success() && needs.build.outputs.persistent_signing == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -249,6 +260,29 @@ jobs:
           unzip -t release-assets/SkylineDimm-release.aab >/dev/null
           (cd release-assets && sha256sum --check SHA256SUMS.txt)
           echo "Verified APK and AAB are ready for publication."
+
+      - name: Refuse to overwrite an existing version tag
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          status="$(curl --silent --show-error --output "$RUNNER_TEMP/tag-response.json" --write-out '%{http_code}' \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG")"
+          case "$status" in
+            404) ;;
+            200)
+              echo "::error::Release tag $RELEASE_TAG already exists. Bump VERSION_NAME, VERSION_CODE and RELEASE_TAG before publishing."
+              exit 1
+              ;;
+            *)
+              echo "::error::Could not verify release tag availability (HTTP $status)."
+              exit 1
+              ;;
+          esac
 
       - name: Create or update version tag and GitHub release
         uses: softprops/action-gh-release@v2
@@ -282,7 +316,7 @@ jobs:
       version_code: ${{ steps.version.outputs.version_code }}
       release_tag: ${{ steps.version.outputs.release_tag }}
       persistent_signing: ${{ steps.signing.outputs.persistent }}
-    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_reference_core) || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/re4-video-decoder' || github.ref == 'refs/heads/feat/advanced-graphics-video-m23')) }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.build_reference_core) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -333,6 +367,7 @@ jobs:
           [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]
           [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$RELEASE_TAG" == "v$VERSION_NAME" ]]
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
@@ -340,6 +375,12 @@ jobs:
 
       - name: Apply Dimm graphics controls and VIC/frame-queue fixes
         run: python3 project/tools/apply_advanced_graphics.py reference/strato
+
+      - name: Apply in-game on-screen controller settings
+        run: python3 project/tools/apply_onscreen_controls.py reference/strato
+
+      - name: Verify in-game controller settings
+        run: python3 project/tests/test_onscreen_controls.py reference/strato
 
       - name: Apply Skyline Dimm Pix branding and QR support
         run: python3 project/tools/apply_dimm_pix_branding.py reference/strato
@@ -491,6 +532,11 @@ jobs:
           grep -q "package: name='com.dimm.skyline'" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"
           grep -q "versionCode='${{ steps.version.outputs.version_code }}'" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"
           grep -q "versionName='${{ steps.version.outputs.version_name }}'" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"
+          if grep -q "application-debuggable" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"; then
+            echo "::error::Native release APK is debuggable; refusing to upload or publish it."
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$GITHUB_WORKSPACE/reference-dist/SkylineDimm-M23-ARM64.apk"
           "$APKSIGNER" verify --verbose "$GITHUB_WORKSPACE/reference-dist/SkylineDimm-M23-ARM64.apk"
           unzip -l "$GITHUB_WORKSPACE/reference-dist/SkylineDimm-M23-ARM64.apk" | grep -q 'lib/arm64-v8a/libskyline.so'
           (
@@ -514,7 +560,9 @@ jobs:
   publish-reference-release:
     name: Publish verified native Skyline Dimm APK
     needs: [build, reference-core-build, publish-android-release]
-    if: ${{ success() && needs.reference-core-build.outputs.persistent_signing == 'true' && ((github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) || (github.event_name == 'workflow_dispatch' && inputs.build_reference_core)) }}
+    permissions:
+      contents: write
+    if: ${{ always() && needs.build.result == 'success' && needs.reference-core-build.result == 'success' && needs.reference-core-build.outputs.persistent_signing == 'true' && (needs.publish-android-release.result == 'success' || needs.publish-android-release.result == 'skipped') && ((github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) || (github.event_name == 'workflow_dispatch' && inputs.build_reference_core)) }}
     runs-on: ubuntu-24.04
     steps:
       - name: Download verified native APK
@@ -535,6 +583,30 @@ jobs:
           grep -q "versionCode='${{ needs.reference-core-build.outputs.version_code }}'" release-assets/APK-METADATA.txt
           grep -q "versionName='${{ needs.reference-core-build.outputs.version_name }}'" release-assets/APK-METADATA.txt
           (cd release-assets && sha256sum --check SHA256SUMS.txt)
+
+      - name: Refuse to overwrite an existing tag during manual native publication
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.reference-core-build.outputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          status="$(curl --silent --show-error --output "$RUNNER_TEMP/tag-response.json" --write-out '%{http_code}' \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG")"
+          case "$status" in
+            404) ;;
+            200)
+              echo "::error::Release tag $RELEASE_TAG already exists. Bump VERSION_NAME, VERSION_CODE and RELEASE_TAG before publishing."
+              exit 1
+              ;;
+            *)
+              echo "::error::Could not verify release tag availability (HTTP $status)."
+              exit 1
+              ;;
+          esac
 
       - name: Publish native emulator release
         uses: softprops/action-gh-release@v2
@@ -578,4 +650,4 @@ jobs:
 # - Run numbers never become app versions.
 # - Tag-triggered runs are skipped to prevent recursive duplicate builds/releases.
 
-# CI trigger: compile the advanced graphics/video branch on demand via a branch push.
+# CI trigger: compile the native advanced graphics/video APK on every branch push.
