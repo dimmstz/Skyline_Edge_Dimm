@@ -23,6 +23,9 @@ replace_once(main,
     "import android.content.Intent\n",
     "import android.content.Intent\nimport android.content.pm.ActivityInfo\n")
 replace_once(main,
+    "            binding.searchIcon.setOnClickListener { toggleSearch() }\n",
+    "            binding.floatingSearchIcon.setOnClickListener { toggleSearch() }\n")
+replace_once(main,
     "        binding.playButton.setOnClickListener { selectedGame?.let(::launchGame) }\n        binding.detailsButton.setOnClickListener { selectedGame?.let(::selectShowGameDialog) }\n",
     "        binding.orientationButton.setOnClickListener { toggleLibraryOrientation() }\n")
 replace_once(main,
@@ -87,21 +90,27 @@ if search is None:
     raise SystemExit("main_activity.xml: search_icon anchor not found")
 parent.insert(list(parent).index(title) + 2, log_button)
 
-# Move the original search view (do not duplicate its ID) to the CoordinatorLayout
-# as a floating action above the bottom library dock.
-search_parent = next((p for p in root_node.iter() if search in list(p)), None)
-if search_parent is None:
-    raise SystemExit("main_activity.xml: search_icon parent not found")
-search_parent.remove(search)
-search.set(ns+"layout_width", "52dp")
-search.set(ns+"layout_height", "52dp")
-search.set(ns+"layout_gravity", "bottom|end")
-search.set(ns+"layout_marginEnd", "22dp")
-search.set(ns+"layout_marginBottom", "104dp")
-search.set(ns+"elevation", "8dp")
-search.set(ns+"padding", "13dp")
-search.set(ns+"background", "@drawable/mali_circle_button")
-root_node.append(search)
+# Keep the original header search view in place but hidden. A separate floating
+# control avoids reparenting a view that ViewBinding resolves from the original tree.
+search = next((e for e in root_node.iter() if e.tag == "ImageButton" and e.attrib.get(ns+"id") == "@+id/search_icon"), None)
+if search is None:
+    raise SystemExit("main_activity.xml: search_icon anchor not found")
+search.set(ns+"visibility", "gone")
+floating_search = ET.Element("ImageButton", {
+    ns+"id": "@+id/floating_search_icon",
+    ns+"layout_width": "52dp",
+    ns+"layout_height": "52dp",
+    ns+"layout_gravity": "bottom|end",
+    ns+"layout_marginEnd": "22dp",
+    ns+"layout_marginBottom": "104dp",
+    ns+"elevation": "8dp",
+    ns+"padding": "13dp",
+    ns+"background": "@drawable/mali_circle_button",
+    ns+"contentDescription": "@string/search",
+    ns+"src": "@drawable/ic_search",
+    ns+"tint": "@color/mali_text"
+})
+root_node.append(floating_search)
 
 ET.indent(tree, space="    ")
 tree.write(layout, encoding="utf-8", xml_declaration=True)
@@ -110,7 +119,7 @@ check_tree = ET.parse(layout)
 check_root = check_tree.getroot()
 required_ids = {
     'app_bar_layout', 'app_list', 'library_dock', 'nav_games', 'nav_install',
-    'nav_add', 'swipe_refresh_layout', 'search_bar', 'search_icon',
+    'nav_add', 'swipe_refresh_layout', 'search_bar', 'search_icon', 'floating_search_icon',
     'settings_icon', 'rom_placeholder', 'orientation_button', 'log_icon'
 }
 actual_ids = {value.rsplit('/', 1)[-1] for element in check_root.iter()
@@ -119,10 +128,11 @@ missing_ids = sorted(required_ids - actual_ids)
 if missing_ids:
     raise SystemExit('main_activity.xml lost required view IDs: ' + ', '.join(missing_ids))
 search_views = [e for e in check_root.iter() if e.attrib.get(ns + 'id') == '@+id/search_icon']
-if len(search_views) != 1:
-    raise SystemExit(f'main_activity.xml must contain exactly one search_icon, found {len(search_views)}')
-if search_views[0] not in list(check_root):
-    raise SystemExit('main_activity.xml: floating search_icon must be a direct CoordinatorLayout child')
-if search_views[0].attrib.get(ns + 'layout_gravity') != 'bottom|end':
-    raise SystemExit('main_activity.xml: floating search_icon has invalid gravity')
+floating_views = [e for e in check_root.iter() if e.attrib.get(ns + 'id') == '@+id/floating_search_icon']
+if len(search_views) != 1 or search_views[0].attrib.get(ns + 'visibility') != 'gone':
+    raise SystemExit('main_activity.xml: original search_icon must exist exactly once and remain hidden')
+if len(floating_views) != 1 or floating_views[0] not in list(check_root):
+    raise SystemExit('main_activity.xml: floating_search_icon must exist exactly once as a direct CoordinatorLayout child')
+if floating_views[0].attrib.get(ns + 'layout_gravity') != 'bottom|end':
+    raise SystemExit('main_activity.xml: floating_search_icon has invalid gravity')
 print("Applied Strato Mali library UI: single-tap launch, long-press game actions, removed featured action pills, header orientation toggle, and floating bottom-right search control.")
