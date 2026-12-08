@@ -41,6 +41,8 @@ for token in (
     "visibility = View.VISIBLE",
     "alpha = if (startHidden) 0f else 1f",
     "configureDisplay(autoHideSeconds: Int, startHidden: Boolean)",
+    "if (!startHidden) scheduleAutoHide()",
+    "if (alpha > 0f) scheduleAutoHide()",
     "alpha = if (visible) 1f else 0f",
     "if (visibility == View.GONE) return",
     "if (visible) visibility = View.VISIBLE",

@@ -18,13 +18,15 @@ Fonte nativa fixada: `LukeValen/Strato-Mali-Public-Build@9249ea351ad7bd7b0e7d4a3
 
 O novo seletor é aplicado antes da criação de `NativeSettings`; ele não cria um caminho gráfico fictício e reutiliza os controles existentes que já chegam ao backend Vulkan:
 
-| Perfil | Escala interna | Mipmap LOD bias | Anisotropia |
-|---|---:|---:|---:|
-| Personalizado | valor escolhido | valor escolhido | valor escolhido |
-| FPS equilibrado | 0,75x | +0,25 mip | 2x |
-| Desempenho | 0,50x | +0,75 mip | 1x |
+| Perfil | Escala interna | Mipmap LOD bias | Anisotropia | Comportamento adicional |
+|---|---:|---:|---:|---|
+| Personalizado | valor escolhido | valor escolhido | valor escolhido | Mantém os ajustes manuais |
+| FPS equilibrado | 0,75x | +0,25 mip | 2x | Perfil conservador para equilibrar carga |
+| Desempenho | 0,50x | +0,75 mip | 1x | Reduz mais o custo de renderização |
+| Automático GPU | até 0,75x em Adreno/Mali | +1,0 mip em Adreno/Mali | 2x Adreno / 1x Mali | Reconhece Qualcomm (0x5143) e ARM (0x13B5); outros vendors mantêm os valores manuais |
+| Pouca memória | 0,50x | +2,0 mip | 1x | 2 slots do executor, limite de envio 128 e liberação de texturas convidadas; pode provocar recargas e stutter |
 
-A resolução final da janela e a proporção da imagem não são alteradas. Passes que o backend não consegue escalar continuam em resolução nativa, conforme o comportamento existente. Os perfis exigem reiniciar o jogo. Eles não desligam cache de shader/pipeline, não desativam frame pacing, não forçam clocks máximos e não alteram NVDEC/VIC ou apresentação de vídeos.
+A escala é aplicada somente aos passes suportados pelo backend; a resolução final da janela e a proporção da imagem não são alteradas. Os perfis exigem reiniciar o jogo. Eles não desligam cache de shader/pipeline, não desativam frame pacing, não forçam clocks máximos e não alteram NVDEC/VIC ou apresentação de vídeos. O perfil Automático GPU respeita escalas manuais menores, mas limita Adreno/Mali a 0,75x quando o usuário havia selecionado resolução nativa.
 
 ### Diagnóstico de frame pacing
 
