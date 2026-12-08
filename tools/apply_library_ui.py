@@ -39,6 +39,9 @@ replace_once(main,
     "        binding.navInstall.isEnabled = appItem != null\n")
 # Remove the featured action panel from the library layout. The long-press dialog retains details and install actions.
 layout = root / "app/src/main/res/layout/main_activity.xml"
+ET.register_namespace('android', 'http://schemas.android.com/apk/res/android')
+ET.register_namespace('app', 'http://schemas.android.com/apk/res-auto')
+ET.register_namespace('tools', 'http://schemas.android.com/tools')
 tree = ET.parse(layout)
 root_node = tree.getroot()
 featured = root_node.find(".//*[@android:id='@+id/featured_panel']", {"android": "http://schemas.android.com/apk/res/android"})
@@ -85,4 +88,17 @@ if search is None:
 parent.insert(list(parent).index(search), log_button)
 ET.indent(tree, space="    ")
 tree.write(layout, encoding="utf-8", xml_declaration=True)
+# Fail closed if the rewrite removed or renamed any views still referenced by MainActivity.
+check_tree = ET.parse(layout)
+check_root = check_tree.getroot()
+required_ids = {
+    'app_bar_layout', 'app_list', 'library_dock', 'nav_games', 'nav_install',
+    'nav_add', 'swipe_refresh_layout', 'search_bar', 'search_icon',
+    'settings_icon', 'rom_placeholder', 'orientation_button', 'log_icon'
+}
+actual_ids = {value.rsplit('/', 1)[-1] for element in check_root.iter()
+              for key, value in element.attrib.items() if key == ns + 'id'}
+missing_ids = sorted(required_ids - actual_ids)
+if missing_ids:
+    raise SystemExit('main_activity.xml lost required view IDs: ' + ', '.join(missing_ids))
 print("Applied Strato Mali library UI: single-tap launch, long-press game actions, removed featured action pills, and header orientation toggle.")
