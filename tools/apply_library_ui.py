@@ -63,7 +63,10 @@ log_button = ET.Element("ImageButton", {
 search = next((e for e in root_node.iter() if e.tag == "ImageButton" and e.attrib.get(ns+"id") == "@+id/search_icon"), None)
 if search is None:
     raise SystemExit("main_activity.xml: search_icon anchor not found")
-parent.insert(list(parent).index(search), log_button)
+search_parent = next((p for p in root_node.iter() if search in list(p)), None)
+if search_parent is None:
+    raise SystemExit("main_activity.xml: search_icon parent not found")
+search_parent.insert(list(search_parent).index(search), log_button)
 ET.indent(tree, space="    ")
 tree.write(layout, encoding="utf-8", xml_declaration=True)
 # Fail closed if the rewrite removed or renamed any views still referenced by MainActivity.
