@@ -371,7 +371,7 @@ resources.write_text("""<?xml version="1.0" encoding="utf-8"?>
         <item>Personalizado</item><item>Desempenho</item><item>Moderado</item><item>Hardcore</item>
     </string-array>
     <integer-array name="performance_profile_values">
-        <item>0</item><item>1</item><item>2</item><item>3</item>
+        <item>0</item><item>1</item><item>2</item><item>5</item>
     </integer-array>
     <string-array name="max_anisotropy_entries" translatable="false">
         <item>Game default</item><item>1x</item><item>2x</item><item>4x</item><item>8x</item><item>16x (device-limited)</item>
@@ -388,9 +388,10 @@ edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
     ("    var resolutionScale by sharedPreferences(context, 2, prefName = prefName)\n",
      "    var resolutionScale by sharedPreferences(context, 2, prefName = prefName)\n"
      "    var performanceProfile by sharedPreferences(context, 0, prefName = prefName)\n"
-     "    val effectiveResolutionScale: Int get() = when (performanceProfile) { 1 -> 1; 2 -> 2; 3 -> 6; else -> resolutionScale }\n"
-     "    val effectiveMipmapLodBias: Int get() = when (performanceProfile) { 1 -> 3; 2 -> 1; 3 -> 0; else -> mipmapLodBias }\n"
-     "    val effectiveMaxAnisotropy: Int get() = when (performanceProfile) { 1 -> 1; 2 -> 4; 3 -> 16; else -> maxAnisotropy }\n"])
+     "    init { if (performanceProfile !in setOf(0, 1, 2, 5)) performanceProfile = 0 }\n"
+     "    val effectiveResolutionScale: Int get() = when (performanceProfile) { 1 -> 1; 2 -> 2; 5 -> 6; else -> resolutionScale }\n"
+     "    val effectiveMipmapLodBias: Int get() = when (performanceProfile) { 1 -> 3; 2 -> 1; 5 -> 0; else -> mipmapLodBias }\n"
+     "    val effectiveMaxAnisotropy: Int get() = when (performanceProfile) { 1 -> 1; 2 -> 4; 5 -> 16; else -> maxAnisotropy }\n"])
 
 edit("app/src/main/java/org/stratoemu/strato/settings/NativeSettings.kt", [
     ("        pref.resolutionScale,\n"
