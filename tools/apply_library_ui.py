@@ -36,6 +36,31 @@ replace_once(main,
 replace_once(main,
     "        binding.navInstall.isEnabled = appItem != null\n",
     "        binding.navInstall.isEnabled = appItem != null\n")
+# Keep the library search field visible at all times; search is no longer a header action.
+replace_once(main,
+    "            binding.searchIcon.setOnClickListener { toggleSearch() }\n",
+    "")
+replace_once(main,
+    "        binding.searchBar.apply {\n",
+    "        binding.searchBar.isVisible = true\n        binding.searchBar.apply {\n")
+replace_once(main,
+    "            if (binding.searchBar.isVisible) toggleSearch()\n            binding.searchBar.text = \"\"\n",
+    "            binding.searchBar.text = \"\"\n            binding.searchBar.clearFocus()\n")
+replace_once(main,
+    "    private fun toggleSearch() {\n        val show = !binding.searchBar.isVisible\n        binding.searchBar.isVisible = show\n        onBackPressedCallback.isEnabled = show\n        if (show) {\n            binding.appBarLayout.setExpanded(true)\n            binding.searchBar.focusSearch()\n        } else {\n            binding.searchBar.text = \"\"\n            binding.searchBar.clearFocus()\n            val keyboard = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager\n            keyboard.hideSoftInputFromWindow(binding.searchBar.windowToken, 0)\n        }\n    }\n",
+    "")
+replace_once(main,
+    "            if (binding.searchBar.isVisible) {\n                toggleSearch()\n            } else {\n                isEnabled = false\n                onBackPressedDispatcher.onBackPressed()\n            }",
+    "            if (binding.searchBar.text.isNotEmpty()) {\n                binding.searchBar.text = \"\"\n                binding.searchBar.clearFocus()\n            } else {\n                isEnabled = false\n                onBackPressedDispatcher.onBackPressed()\n            }")
+replace_once(main,
+    "            if (!onBackPressedCallback.isEnabled && !text.isNullOrEmpty()) {\n                onBackPressedCallback.isEnabled = true\n            }",
+    "            onBackPressedCallback.isEnabled = !text.isNullOrEmpty()")
+replace_once(main,
+    "        onBackPressedCallback.isEnabled = binding.searchBar.hasFocus() || binding.searchBar.text.isNotEmpty()",
+    "        onBackPressedCallback.isEnabled = binding.searchBar.text.isNotEmpty()")
+replace_once(main,
+    "        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false",
+    "        window.statusBarColor = Color.rgb(8, 24, 50)\n        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {\n            window.isStatusBarContrastEnforced = false\n        }\n        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false")
 # Remove the featured action panel from the library layout. The long-press dialog retains details and install actions.
 layout = root / "app/src/main/res/layout/main_activity.xml"
 ET.register_namespace('android', 'http://schemas.android.com/apk/res/android')
@@ -65,11 +90,26 @@ log_button = ET.Element("ImageButton", {
 })
 search = next((e for e in root_node.iter() if e.tag == "ImageButton" and e.attrib.get(ns+"id") == "@+id/search_icon"), None)
 if search is None:
-    raise SystemExit("main_activity.xml: search_icon anchor not found")
+    raise SystemExit("main_activity.xml: header search_icon anchor not found")
 search_parent = next((p for p in root_node.iter() if search in list(p)), None)
 if search_parent is None:
-    raise SystemExit("main_activity.xml: search_icon parent not found")
-search_parent.insert(list(search_parent).index(search), log_button)
+    raise SystemExit("main_activity.xml: header search_icon parent not found")
+search_parent.remove(search)
+settings = next((e for e in root_node.iter() if e.tag == "ImageButton" and e.attrib.get(ns+"id") == "@+id/settings_icon"), None)
+if settings is None:
+    raise SystemExit("main_activity.xml: settings_icon anchor not found")
+settings_parent = next((p for p in root_node.iter() if settings in list(p)), None)
+if settings_parent is None:
+    raise SystemExit("main_activity.xml: settings_icon parent not found")
+settings_parent.insert(list(settings_parent).index(settings), log_button)
+
+# The search field is always part of the expanded app bar and remains available while scrolling.
+search_bar = next((e for e in root_node.iter() if e.tag.endswith("SearchBarView") and e.attrib.get(ns+"id") == "@+id/search_bar"), None)
+if search_bar is None:
+    raise SystemExit("main_activity.xml: search_bar anchor not found")
+search_bar.set(ns+"visibility", "visible")
+search_bar.set(ns+"layout_marginTop", "4dp")
+search_bar.set(ns+"layout_marginBottom", "12dp")
 ET.indent(tree, space="    ")
 tree.write(layout, encoding="utf-8", xml_declaration=True)
 # Fail closed if the rewrite removed or renamed any views still referenced by MainActivity.
@@ -77,7 +117,7 @@ check_tree = ET.parse(layout)
 check_root = check_tree.getroot()
 required_ids = {
     'app_bar_layout', 'app_list', 'library_dock', 'nav_games', 'nav_install',
-    'nav_add', 'swipe_refresh_layout', 'search_bar', 'search_icon',
+    'nav_add', 'swipe_refresh_layout', 'search_bar',
     'settings_icon', 'rom_placeholder', 'log_icon'
 }
 actual_ids = {value.rsplit('/', 1)[-1] for element in check_root.iter()
@@ -85,4 +125,4 @@ actual_ids = {value.rsplit('/', 1)[-1] for element in check_root.iter()
 missing_ids = sorted(required_ids - actual_ids)
 if missing_ids:
     raise SystemExit('main_activity.xml lost required view IDs: ' + ', '.join(missing_ids))
-print("Applied Strato Mali library UI: single-tap launch, long-press game actions, and removed featured action pills.")
+print("Applied Strato Mali library UI: single-tap launch, long-press actions, persistent search field, removed header search icon, and dark status bar.")
