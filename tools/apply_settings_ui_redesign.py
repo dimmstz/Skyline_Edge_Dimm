@@ -61,7 +61,7 @@ tabs.set(P + "tabIconTint", "@color/settings_secondary_text")
 tabs.set(P + "tabRippleColor", "@color/settings_tab_ripple")
 tabs.set(P + "tabIndicatorFullWidth", "true")
 
-description = root_layout.find(".//TextView[@android:id='@+id/section_description']")
+description = next((e for e in root_layout.iter("TextView") if e.get(A + "id") == "@+id/section_description"), None)
 if description is None:
     raise SystemExit("Settings category description was not found")
 description.set(A + "paddingLeft", "16dp")
