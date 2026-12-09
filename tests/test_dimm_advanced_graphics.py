@@ -187,16 +187,18 @@ profile_entries = [item.text for item in profile_resources.find("string-array[@n
 profile_values = [item.text for item in profile_resources.find("integer-array[@name='performance_profile_values']")]
 if profile_entries != ["Personalizado", "Desempenho", "Moderado", "Hardcore"]:
     raise SystemExit(f"Expected exactly four concise profile names, got: {profile_entries}")
-if profile_values != ["0", "1", "2", "3"]:
+if profile_values != ["0", "1", "2", "5"]:
     raise SystemExit(f"Performance profile IDs do not match the four entries: {profile_values}")
+if "performanceProfile !in setOf(0, 1, 2, 5)" not in read("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt"):
+    raise SystemExit("Legacy automatic/low-memory profile IDs must safely fall back to Custom")
 profile_preference = preferences_by_key.get("performance_profile")
 if profile_preference is None or profile_preference.get(android_ns + "summary") is not None:
     raise SystemExit("Performance profile must not display a long explanatory summary")
 profile_model = read("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt")
 for required in (
-    "1 -> 1; 2 -> 2; 3 -> 6; else -> resolutionScale",
-    "1 -> 3; 2 -> 1; 3 -> 0; else -> mipmapLodBias",
-    "1 -> 1; 2 -> 4; 3 -> 16; else -> maxAnisotropy",
+    "1 -> 1; 2 -> 2; 5 -> 6; else -> resolutionScale",
+    "1 -> 3; 2 -> 1; 5 -> 0; else -> mipmapLodBias",
+    "1 -> 1; 2 -> 4; 5 -> 16; else -> maxAnisotropy",
 ):
     if required not in profile_model:
         raise SystemExit(f"Missing real performance profile mapping: {required}")
