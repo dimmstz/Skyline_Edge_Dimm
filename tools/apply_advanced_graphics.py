@@ -280,7 +280,6 @@ edit("app/src/main/res/xml/emulation_preferences.xml", [
             android:defaultValue="0"
             android:entries="@array/performance_profile_entries"
             android:entryValues="@array/performance_profile_values"
-            android:summary="@string/performance_profile_desc"
             app:key="performance_profile"
             app:refreshRequired="true"
             app:title="@string/performance_profile"
@@ -367,13 +366,12 @@ resources.write_text("""<?xml version="1.0" encoding="utf-8"?>
     </integer-array>
     <string name="max_anisotropy">Anisotropic filtering override</string>
     <string name="max_anisotropy_desc">Overrides game-provided texture anisotropy when supported by the GPU. Higher values can improve angled surfaces but may cost performance. Restart the game after changing.</string>
-    <string name="performance_profile">Performance profile</string>
-    <string name="performance_profile_desc">Applies conservative presets to render resolution, texture filtering and GPU queue/memory usage. The low-memory profile may reload textures more often. Frame pacing, shader cache and game compatibility paths remain enabled.</string>
+    <string name="performance_profile">Perfil</string>
     <string-array name="performance_profile_entries">
-        <item>Custom</item><item>Balanced FPS (0.75x)</item><item>Performance (0.50x)</item><item>Low memory (may reload textures)</item>
+        <item>Personalizado</item><item>Desempenho</item><item>Moderado</item><item>Hardcore</item>
     </string-array>
     <integer-array name="performance_profile_values">
-        <item>0</item><item>1</item><item>2</item><item>4</item>
+        <item>0</item><item>1</item><item>2</item><item>3</item>
     </integer-array>
     <string-array name="max_anisotropy_entries" translatable="false">
         <item>Game default</item><item>1x</item><item>2x</item><item>4x</item><item>8x</item><item>16x (device-limited)</item>
@@ -390,13 +388,9 @@ edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
     ("    var resolutionScale by sharedPreferences(context, 2, prefName = prefName)\n",
      "    var resolutionScale by sharedPreferences(context, 2, prefName = prefName)\n"
      "    var performanceProfile by sharedPreferences(context, 0, prefName = prefName)\n"
-     "    val effectiveResolutionScale: Int get() = when (performanceProfile) { 1 -> 1; 2, 4 -> 0; else -> resolutionScale }\n"
-     "    val effectiveMipmapLodBias: Int get() = when (performanceProfile) { 1 -> 1; 2 -> 3; 4 -> 8; else -> mipmapLodBias }\n"
-     "    val effectiveMaxAnisotropy: Int get() = when (performanceProfile) { 1 -> 2; 2, 4 -> 1; else -> maxAnisotropy }\n"
-     "    val effectiveExecutorSlotCountScale: Int get() = if (performanceProfile == 4) 2 else executorSlotCountScale\n"
-     "    val effectiveExecutorFlushThreshold: Int get() = if (performanceProfile == 4) 128 else executorFlushThreshold\n"
-     "    val effectiveFreeGuestTextureMemory: Boolean get() = performanceProfile == 4 || freeGuestTextureMemory\n")
-])
+     "    val effectiveResolutionScale: Int get() = when (performanceProfile) { 1 -> 1; 2 -> 2; 3 -> 6; else -> resolutionScale }\n"
+     "    val effectiveMipmapLodBias: Int get() = when (performanceProfile) { 1 -> 3; 2 -> 1; 3 -> 0; else -> mipmapLodBias }\n"
+     "    val effectiveMaxAnisotropy: Int get() = when (performanceProfile) { 1 -> 1; 2 -> 4; 3 -> 16; else -> maxAnisotropy }\n"])
 
 edit("app/src/main/java/org/stratoemu/strato/settings/NativeSettings.kt", [
     ("        pref.resolutionScale,\n"
@@ -413,9 +407,9 @@ edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
 ])
 
 edit("app/src/main/java/org/stratoemu/strato/settings/NativeSettings.kt", [
-    ("        pref.executorSlotCountScale,\n", "        pref.effectiveExecutorSlotCountScale,\n"),
-    ("        pref.executorFlushThreshold,\n", "        pref.effectiveExecutorFlushThreshold,\n"),
-    ("        pref.freeGuestTextureMemory,\n", "        pref.effectiveFreeGuestTextureMemory,\n")
+    ("        pref.effectiveExecutorSlotCountScale,\n", "        pref.executorSlotCountScale,\n"),
+    ("        pref.effectiveExecutorFlushThreshold,\n", "        pref.executorFlushThreshold,\n"),
+    ("        pref.effectiveFreeGuestTextureMemory,\n", "        pref.freeGuestTextureMemory,\n")
 ])
 
 # Resolve the decoded frame by its exact guest surface address. The previous FIFO-only
