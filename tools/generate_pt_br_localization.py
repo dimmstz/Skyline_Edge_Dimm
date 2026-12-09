@@ -328,15 +328,14 @@ advanced = {
     "mipmap_lod_bias_desc":"Valores positivos selecionam mipmaps de menor resolução à distância e podem reduzir o uso de banda de memória. Valores negativos deixam texturas distantes mais nítidas, mas podem causar cintilação. Reinicie o jogo após alterar.",
     "max_anisotropy":"Filtragem anisotrópica",
     "max_anisotropy_desc":"Substitui a anisotropia definida pelo jogo quando compatível com a GPU. Valores maiores podem melhorar superfícies em ângulo, mas reduzir o desempenho. Reinicie o jogo após alterar.",
-    "performance_profile":"Perfil de desempenho",
-    "performance_profile_desc":"Aplica perfis conservadores à resolução, filtragem de texturas e uso da fila/memória da GPU. O perfil de pouca memória pode recarregar texturas com mais frequência. A sincronização de quadros, o cache de shaders e os caminhos de compatibilidade permanecem ativos.",
+    "performance_profile":"Perfil",
     "performance_stability":"Desempenho, CPU e memória"
 }
 res = ET.Element("resources")
 for key, value in advanced.items():
     ET.SubElement(res, "string", {"name":key}).text = value
 profile_entries = ET.SubElement(res, "string-array", {"name":"performance_profile_entries"})
-for value in ("Personalizado", "FPS equilibrado (0,75x)", "Desempenho (0,50x)", "Automático GPU (Adreno/Mali)", "Pouca memória (pode recarregar texturas)"):
+for value in ("Personalizado", "Desempenho", "Moderado", "Hardcore"):
     ET.SubElement(profile_entries, "item").text = value
 ET.indent(res, space="    ")
 ET.ElementTree(res).write(locale / "dimm_advanced_graphics.xml", encoding="utf-8", xml_declaration=True)
