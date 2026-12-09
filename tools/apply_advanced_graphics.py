@@ -406,12 +406,6 @@ edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
      "    var executorSlotCountScale by sharedPreferences(context, 4, prefName = prefName)\n")
 ])
 
-edit("app/src/main/java/org/stratoemu/strato/settings/NativeSettings.kt", [
-    ("        pref.effectiveExecutorSlotCountScale,\n", "        pref.executorSlotCountScale,\n"),
-    ("        pref.effectiveExecutorFlushThreshold,\n", "        pref.executorFlushThreshold,\n"),
-    ("        pref.effectiveFreeGuestTextureMemory,\n", "        pref.freeGuestTextureMemory,\n")
-])
-
 # Resolve the decoded frame by its exact guest surface address. The previous FIFO-only
 # lookup could present a different frame when decode and VIC presentation got out of step.
 edit("app/src/main/cpp/skyline/soc/host1x/video/video_core/host1x/host1x.h", [
