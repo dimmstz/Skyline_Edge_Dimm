@@ -261,6 +261,9 @@ if resources.exists():
 resources.write_text("""<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="menu_controller_settings">Configurações do controle</string>
+    <string name="onscreen_controls">Controles na tela</string>
+    <string name="onscreen_control_opacity">Opacidade dos controles</string>
+    <string name="onscreen_control_opacity_desc">Ajusta a transparência dos controles exibidos durante o jogo.</string>
     <string name="osc_hide_on_start">Esconder controle ao iniciar</string>
     <string name="osc_hide_on_start_desc">Inicia o jogo com os controles ocultos. Use o botão flutuante para exibi-los novamente.</string>
     <string name="osc_global_opacity">Transparência dos controles</string>
