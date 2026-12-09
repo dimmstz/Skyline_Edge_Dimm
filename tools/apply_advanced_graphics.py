@@ -391,7 +391,8 @@ edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
      "    init { if (performanceProfile !in setOf(0, 1, 2, 5)) performanceProfile = 0 }\n"
      "    val effectiveResolutionScale: Int get() = when (performanceProfile) { 1 -> 1; 2 -> 2; 5 -> 6; else -> resolutionScale }\n"
      "    val effectiveMipmapLodBias: Int get() = when (performanceProfile) { 1 -> 3; 2 -> 1; 5 -> 0; else -> mipmapLodBias }\n"
-     "    val effectiveMaxAnisotropy: Int get() = when (performanceProfile) { 1 -> 1; 2 -> 4; 5 -> 16; else -> maxAnisotropy }\n"])
+     "    val effectiveMaxAnisotropy: Int get() = when (performanceProfile) { 1 -> 1; 2 -> 4; 5 -> 16; else -> maxAnisotropy }\n")
+])
 
 edit("app/src/main/java/org/stratoemu/strato/settings/NativeSettings.kt", [
     ("        pref.resolutionScale,\n"
