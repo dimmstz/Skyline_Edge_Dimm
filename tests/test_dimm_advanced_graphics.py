@@ -31,14 +31,14 @@ checks = {
     "Gradle 8.7 wrapper": ("gradle/wrapper/gradle-wrapper.properties",
                            ["gradle-8.7-bin.zip"]),
     "Android preference model": ("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt",
-                                 ["mipmapLodBias", "maxAnisotropy", "performanceProfile", "effectiveResolutionScale", "effectiveMipmapLodBias", "effectiveMaxAnisotropy", "effectiveExecutorSlotCountScale", "effectiveExecutorFlushThreshold", "effectiveFreeGuestTextureMemory"]),
+                                 ["mipmapLodBias", "maxAnisotropy", "performanceProfile", "effectiveResolutionScale", "effectiveMipmapLodBias", "effectiveMaxAnisotropy"]),
     "Requested Kotlin preference defaults": ("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt",
         ["isDocked by sharedPreferences(context, false", "perfStats by sharedPreferences(context, true",
          "useDirectMemoryImport by sharedPreferences(context, true"]),
     "Native settings serialization": ("app/src/main/java/org/stratoemu/strato/settings/NativeSettings.kt",
-                                       ["pref.effectiveMipmapLodBias", "pref.effectiveMaxAnisotropy", "pref.effectiveResolutionScale", "pref.performanceProfile", "pref.effectiveExecutorSlotCountScale", "pref.effectiveExecutorFlushThreshold", "pref.effectiveFreeGuestTextureMemory"]),
+                                       ["pref.effectiveMipmapLodBias", "pref.effectiveMaxAnisotropy", "pref.effectiveResolutionScale", "pref.executorSlotCountScale", "pref.executorFlushThreshold", "pref.freeGuestTextureMemory"]),
     "JNI settings bridge": ("app/src/main/cpp/skyline/common/android_settings.h",
-                            ['GetInt<int>("mipmapLodBias")', 'GetInt<int>("maxAnisotropy")', 'GetInt<int>("performanceProfile")']),
+                            ['GetInt<int>("mipmapLodBias")', 'GetInt<int>("maxAnisotropy")']),
     "Native settings storage": ("app/src/main/cpp/skyline/common/settings.h",
                                 ["Setting<int> mipmapLodBias", "Setting<int> maxAnisotropy"]),
     "Vulkan sampler LOD bias": ("app/src/main/cpp/skyline/gpu/interconnect/common/samplers.cpp",
@@ -48,13 +48,8 @@ checks = {
     "Vulkan anisotropy override": ("app/src/main/cpp/skyline/gpu/interconnect/common/samplers.cpp",
                                    ["ctx.gpu.MaxAnisotropy()", "deviceLimits.maxSamplerAnisotropy",
                                     "std::min(static_cast<float>(requestedAnisotropy)"]),
-    "Vulkan Adreno/Mali vendor recognition and automatic profile": ("app/src/main/cpp/skyline/gpu.cpp",
-        ["traits.vendorId == 0x5143U", "traits.vendorId == 0x13B5U", "Adreno", "Mali",
-         "SelectResolutionScale", "performanceProfile", "std::min(requested, 1)"]),
-    "Native automatic GPU profile setting": ("app/src/main/cpp/skyline/common/settings.h",
-        ["Setting<int> performanceProfile"]),
-    "Automatic GPU profile reaches native settings": ("app/src/main/cpp/skyline/common/android_settings.h",
-        ['GetInt<int>("performanceProfile")']),
+    "Vulkan GPU vendor diagnostics": ("app/src/main/cpp/skyline/gpu.cpp",
+        ['[VFX-OPT] GPU={} family={}', '"Adreno"', '"Mali"']),
     "Organized graphics, driver and performance categories": ("app/src/main/res/xml/emulation_preferences.xml",
                                      ["category_graphics_quality", "category_gpu_driver", "category_performance",
                                       "@string/graphics_quality", "@string/graphics_drivers", "@string/performance_stability"]),
@@ -77,7 +72,7 @@ checks = {
     "Real performance profile mapping": ("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt",
                                             ["performanceProfile", "effectiveResolutionScale", "effectiveMipmapLodBias", "effectiveMaxAnisotropy"]),
     "Native profile values reach Vulkan settings": ("app/src/main/java/org/stratoemu/strato/settings/NativeSettings.kt",
-                                                     ["pref.effectiveResolutionScale", "pref.effectiveMipmapLodBias", "pref.effectiveMaxAnisotropy", "pref.performanceProfile"]),
+                                                     ["pref.effectiveResolutionScale", "pref.effectiveMipmapLodBias", "pref.effectiveMaxAnisotropy"]),
     "Lifecycle-aware performance overlay with real telemetry": ("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt",
                                                    ["performanceOverlayMonitor.sample(",
                                                     "emulationSettings.perfStatsCpu",
@@ -174,7 +169,7 @@ pt_advanced = root / "app/src/main/res/values-pt-rBR/dimm_advanced_graphics.xml"
 if not pt_advanced.is_file():
     raise SystemExit("Portuguese performance profile translations were not generated")
 pt_advanced_text = pt_advanced.read_text(encoding="utf-8")
-for translated in ("Perfil de desempenho", "FPS equilibrado (0,75x)", "Desempenho (0,50x)", "Automático GPU (Adreno/Mali)", "Pouca memória (pode recarregar texturas)"):
+for translated in ("Perfil", "Personalizado", "Desempenho", "Moderado", "Hardcore"):
     if translated not in pt_advanced_text:
         raise SystemExit(f"Missing Brazilian Portuguese performance profile translation: {translated}")
 
@@ -187,16 +182,28 @@ if not all(label in resources for label in ("Padrão (0.0)", "Leve (+1.0)", "Agr
     raise SystemExit("Mipmap LOD bias presets are incomplete")
 if not all(f"<item>{v}</item>" in resources for v in (0,4,8)):
     raise SystemExit("Mipmap LOD bias preset values are incomplete")
-if "Auto GPU (Adreno/Mali)" not in resources or "<item>3</item>" not in resources:
-    raise SystemExit("Automatic Adreno/Mali profile option is missing")
-if "Low memory (may reload textures)" not in resources or "<item>4</item>" not in resources:
-    raise SystemExit("Low-memory profile option is missing")
-for required in ("effectiveExecutorSlotCountScale", "effectiveExecutorFlushThreshold",
-                 "effectiveFreeGuestTextureMemory", "performanceProfile == 4"):
-    if required not in read("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt"):
-        raise SystemExit(f"Low-memory profile mapping is missing: {required}")
-if "pref.effectiveExecutorSlotCountScale" not in read("app/src/main/java/org/stratoemu/strato/settings/NativeSettings.kt"):
-    raise SystemExit("Low-memory executor slot setting is not passed to native code")
+profile_resources = ET.parse(root / "app/src/main/res/values/dimm_advanced_graphics.xml").getroot()
+profile_entries = [item.text for item in profile_resources.find("string-array[@name='performance_profile_entries']")]
+profile_values = [item.text for item in profile_resources.find("integer-array[@name='performance_profile_values']")]
+if profile_entries != ["Personalizado", "Desempenho", "Moderado", "Hardcore"]:
+    raise SystemExit(f"Expected exactly four concise profile names, got: {profile_entries}")
+if profile_values != ["0", "1", "2", "3"]:
+    raise SystemExit(f"Performance profile IDs do not match the four entries: {profile_values}")
+profile_preference = preferences_by_key.get("performance_profile")
+if profile_preference is None or profile_preference.get(android_ns + "summary") is not None:
+    raise SystemExit("Performance profile must not display a long explanatory summary")
+profile_model = read("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt")
+for required in (
+    "1 -> 1; 2 -> 2; 3 -> 6; else -> resolutionScale",
+    "1 -> 3; 2 -> 1; 3 -> 0; else -> mipmapLodBias",
+    "1 -> 1; 2 -> 4; 3 -> 16; else -> maxAnisotropy",
+):
+    if required not in profile_model:
+        raise SystemExit(f"Missing real performance profile mapping: {required}")
+# The upstream scale table maps indices 1, 2 and 6 to 0.75x, 1x and 2x.
+scale_header = read("app/src/main/cpp/skyline/gpu/resolution_scaling.h")
+if "index >= 0 && index < 7 ? unsigned(index + 2) : 4" not in scale_header:
+    raise SystemExit("Resolution scale mapping changed; review profile scale indices before building")
 
 vic = read("app/src/main/cpp/skyline/soc/host1x/video/video_core/host1x/vic_processor.cpp")
 for obsolete in (
