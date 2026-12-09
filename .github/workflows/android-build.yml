@@ -391,6 +391,9 @@ jobs:
       - name: Apply Strato Mali library single-tap and long-press UI
         run: python3 project/tools/apply_library_ui.py reference/strato
 
+      - name: Verify persistent library search and status bar
+        run: python3 project/tests/test_library_search_statusbar.py reference/strato
+
       - name: Verify Dimm settings reach native Vulkan and VIC code
         run: python3 project/tests/test_dimm_advanced_graphics.py reference/strato
 
