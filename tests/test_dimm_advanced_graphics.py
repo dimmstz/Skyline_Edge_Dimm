@@ -241,8 +241,8 @@ opacity_checks = {
                                  ["globalOpacityPercent = appSettings.onScreenControlOpacity"]),
     "Opacity preference UI": ("app/src/main/res/xml/input_preferences.xml",
                               ["on_screen_control_opacity", "android:min=\"0\"", "android:max=\"100\""]),
-    "Opacity localized labels": ("app/src/main/res/values/dimm_advanced_graphics.xml",
-                                 ["Opacidade dos controles", "transparência global"]),
+    "Opacity localized labels": ("app/src/main/res/values-pt-rBR/strings.xml",
+                                 ["osc_global_opacity", "Transparência dos controles"]),
 }
 for label, (path, needles) in opacity_checks.items():
     source = read(path)
