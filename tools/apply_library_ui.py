@@ -28,6 +28,9 @@ replace_once(main,
     "    private fun AppItem.toViewItem() = AppViewItem(layoutType, this, ::selectGame, ::selectShowGameDialog) { selectedGameKey == it.key() }\n",
     "    private fun AppItem.toViewItem() = AppViewItem(layoutType, this, ::selectGame, ::showGameOptions) { selectedGameKey == it.key() }\n")
 replace_once(main,
+    "        binding.playButton.setOnClickListener { selectedGame?.let(::launchGame) }\n        binding.detailsButton.setOnClickListener { selectedGame?.let(::selectShowGameDialog) }\n\n",
+    "")
+replace_once(main,
     "        binding.featuredPanel.isVisible = appItem != null\n        binding.featuredTitle.text = appItem?.title.orEmpty()\n        val playable = appItem?.loaderResult == LoaderResult.Success\n        binding.featuredStatus.text = if (playable) getString(R.string.mali_ready)\n            else appItem?.loaderResultString(this).orEmpty()\n        binding.playButton.isEnabled = playable\n        binding.detailsButton.isEnabled = appItem != null\n",
     "")
 replace_once(main,
