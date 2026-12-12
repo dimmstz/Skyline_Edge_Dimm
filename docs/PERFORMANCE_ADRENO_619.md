@@ -20,11 +20,12 @@ O novo seletor é aplicado antes da criação de `NativeSettings`; ele não cria
 
 | Perfil | Escala interna | Mipmap LOD bias | Anisotropia |
 |---|---:|---:|---:|
-| Personalizado | valor escolhido | valor escolhido | valor escolhido |
-| FPS equilibrado | 0,75x | +0,25 mip | 2x |
-| Desempenho | 0,50x | +0,75 mip | 1x |
+| Personalizado | valores definidos pelo usuário | valor definido pelo usuário | valor definido pelo usuário |
+| Desempenho | 0,75x | +0,75 mip | 1x |
+| Moderado | 1x | +0,25 mip | 4x |
+| Hardcore | 2x | 0 mip | 16x (limitado pela GPU) |
 
-A resolução final da janela e a proporção da imagem não são alteradas. Passes que o backend não consegue escalar continuam em resolução nativa, conforme o comportamento existente. Os perfis exigem reiniciar o jogo. Eles não desligam cache de shader/pipeline, não desativam frame pacing, não forçam clocks máximos e não alteram NVDEC/VIC ou apresentação de vídeos.
+Personalizado mantém os controles manuais e os parâmetros do usuário, pois esse é o ponto de referência de desempenho. Os outros três perfis alteram somente a escala interna e a filtragem de textura já conectadas ao backend Vulkan; não modificam filas do executor sem medições que justifiquem isso. A resolução final da janela e a proporção da imagem não são alteradas. Passes que o backend não consegue escalar continuam em resolução nativa. Os perfis exigem reiniciar o jogo. Cache de shader/pipeline, frame pacing, NVDEC/VIC e apresentação de vídeos permanecem intactos.
 
 ### Diagnóstico de frame pacing
 
