@@ -162,7 +162,9 @@ edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
     ("    var perfStats by sharedPreferences(context, false, prefName = prefName)\n",
      "    var perfStats by sharedPreferences(context, true, prefName = prefName)\n"),
     ("    var useDirectMemoryImport by sharedPreferences(context, false, prefName = prefName)\n",
-     "    var useDirectMemoryImport by sharedPreferences(context, true, prefName = prefName)\n")
+     "    var useDirectMemoryImport by sharedPreferences(context, true, prefName = prefName)\n"),
+    ("    var enableFoldableLayout by sharedPreferences(context, false, prefName = prefName)\n",
+     "    var enableFoldableLayout by sharedPreferences(context, true, prefName = prefName)\n")
 ])
 
 edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
