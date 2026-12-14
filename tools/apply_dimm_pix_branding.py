@@ -180,4 +180,75 @@ tree.write(strings_file, encoding="utf-8", xml_declaration=True)
 
 gradle = root / "app/build.gradle"
 replace_once(gradle, "    /* Other Java */\n", "    /* Other Java */\n    implementation 'com.google.zxing:core:3.5.3'\n")
-print("Applied Skyline Dimm Pix support dialog, offline QR generation and copy-to-clipboard.")
+# Install the actual Android adaptive launcher icon in the native Strato app.
+# The manifest already references @drawable/logo_skyline; keep that contract and
+# replace the upstream foreground artwork with the Skyline Dimm four-way icon.
+res = root / "app/src/main/res"
+adaptive = res / "drawable/logo_skyline.xml"
+adaptive.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/logoBackground" />
+    <foreground android:drawable="@drawable/skyline_dimm_foreground" />
+</adaptive-icon>
+""", encoding="utf-8")
+
+foreground = res / "drawable/skyline_dimm_foreground.xml"
+foreground.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group>
+        <path android:pathData="M54,8.5a18.5,18.5 0,1 0,0.1 0z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="62" android:centerY="17"
+                    android:gradientRadius="29">
+                    <item android:offset="0" android:color="#FFB8F5FF"/>
+                    <item android:offset="0.42" android:color="#FF00D8F4"/>
+                    <item android:offset="1" android:color="#FF0877E8"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M27,35.5a18.5,18.5 0,1 0,0.1 0z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="19" android:centerY="28"
+                    android:gradientRadius="30">
+                    <item android:offset="0" android:color="#FFDCEBFF"/>
+                    <item android:offset="0.48" android:color="#FF9BC8FF"/>
+                    <item android:offset="1" android:color="#FF0877E8"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M81,35.5a18.5,18.5 0,1 0,0.1 0z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="88" android:centerY="27"
+                    android:gradientRadius="30">
+                    <item android:offset="0" android:color="#FFE8FFFF"/>
+                    <item android:offset="0.45" android:color="#FF75E9FF"/>
+                    <item android:offset="1" android:color="#FF00A9E8"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M54,62.5a18.5,18.5 0,1 0,0.1 0z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="44" android:centerY="70"
+                    android:gradientRadius="31">
+                    <item android:offset="0" android:color="#FFEAF1FF"/>
+                    <item android:offset="0.48" android:color="#FF9FC9FF"/>
+                    <item android:offset="1" android:color="#FF0877E8"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M54,17 L47,29 L61,29 Z M17,54 L29,47 L29,61 Z M91,54 L79,47 L79,61 Z M54,91 L47,79 L61,79 Z"/>
+    </group>
+</vector>
+""", encoding="utf-8")
+
+manifest = root / "app/src/main/AndroidManifest.xml"
+manifest_text = manifest.read_text(encoding="utf-8")
+if 'android:icon="@drawable/logo_skyline"' not in manifest_text:
+    raise SystemExit("Native launcher manifest no longer points to @drawable/logo_skyline; refusing to guess")
+if not adaptive.is_file() or not foreground.is_file():
+    raise SystemExit("Skyline Dimm adaptive launcher icon resources were not created")
+print("Applied Skyline Dimm Pix branding and native adaptive launcher icon.")
