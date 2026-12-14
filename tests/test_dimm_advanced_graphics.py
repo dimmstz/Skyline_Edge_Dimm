@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static end-to-end assertions for the Dimm settings-to-Vulkan and VIC patches."""
 from pathlib import Path
+import re
 import sys
 
 project_root = Path(__file__).resolve().parents[1]
