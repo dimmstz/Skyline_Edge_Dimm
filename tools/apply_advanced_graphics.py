@@ -242,8 +242,8 @@ edit("app/src/main/java/org/stratoemu/strato/settings/GlobalSettingsFragment.kt"
 ])
 
 edit("app/src/main/java/org/stratoemu/strato/settings/GlobalSettingsFragment.kt", [
-    ('        "enable_fast_readback_writes", "disable_subgroup_shuffle", "validation_layer")',
-     '        "enable_fast_readback_writes", "disable_subgroup_shuffle", "validation_layer", "log_level")')
+    ('        "enable_fast_gpu_readback_hack", "enable_fast_readback_writes", "disable_subgroup_shuffle", "validation_layer")',
+     '        "enable_fast_gpu_readback_hack", "enable_fast_readback_writes", "disable_subgroup_shuffle", "validation_layer", "log_level")')
 ])
 
 edit("app/src/main/res/xml/emulation_preferences.xml", [
