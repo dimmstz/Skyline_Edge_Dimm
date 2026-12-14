@@ -247,8 +247,13 @@ foreground.write_text("""<?xml version="1.0" encoding="utf-8"?>
 
 manifest = root / "app/src/main/AndroidManifest.xml"
 manifest_text = manifest.read_text(encoding="utf-8")
-if 'android:icon="@drawable/logo_skyline"' not in manifest_text:
-    raise SystemExit("Native launcher manifest no longer points to @drawable/logo_skyline; refusing to guess")
+old_icon = '@drawable/strato_mali_launcher_exact'
+new_icon = '@drawable/logo_skyline'
+icon_count = manifest_text.count(old_icon)
+if icon_count != 2:
+    raise SystemExit(f"Expected exactly two native launcher icon references, found {icon_count}")
+manifest_text = manifest_text.replace(old_icon, new_icon)
+manifest.write_text(manifest_text, encoding="utf-8")
 if not adaptive.is_file() or not foreground.is_file():
     raise SystemExit("Skyline Dimm adaptive launcher icon resources were not created")
 print("Applied Skyline Dimm Pix branding and native adaptive launcher icon.")
