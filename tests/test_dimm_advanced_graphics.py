@@ -134,6 +134,7 @@ expected_defaults = {
     "perf_stats": "true",
     "use_direct_memory_import": "true",
     "free_guest_texture_memory": "false",
+    "enable_foldable_layout": "true",
 }
 for key, expected in expected_defaults.items():
     preference = preferences_by_key.get(key)
@@ -147,6 +148,7 @@ settings_model = read("app/src/main/java/org/stratoemu/strato/settings/Emulation
 for required in (
     "executorSlotCountScale by sharedPreferences(context, 4",
     "freeGuestTextureMemory by sharedPreferences(context, false",
+    "enableFoldableLayout by sharedPreferences(context, true",
 ):
     if required not in settings_model:
         raise SystemExit(f"Factory default mismatch in Kotlin settings model: {required}")
