@@ -60,7 +60,7 @@ checks = {
                                          '"force_triple_buffering"', '"disable_frame_throttling"',
                                          '"executor_slot_count_scale"', '"executor_flush_threshold"',
                                          '"use_direct_memory_import"', '"force_max_gpu_clocks"',
-                                         '"free_guest_texture_memory"', '"disable_shader_cache"']),
+                                         '"free_guest_texture_memory"', '"disable_shader_cache"', '"log_level"']),
     "Exact NVDEC frame address match": ("app/src/main/cpp/skyline/soc/host1x/video/video_core/host1x/host1x.h",
                                         ["if (it->first == offset)", "m_decode_order.find(offset)"]),
     "VIC multi-layer and alpha handling": ("app/src/main/cpp/skyline/soc/host1x/video/video_core/host1x/vic_processor.cpp",
@@ -132,6 +132,7 @@ expected_defaults = {
     "is_docked": "false",
     "perf_stats": "true",
     "use_direct_memory_import": "true",
+    "free_guest_texture_memory": "false",
 }
 for key, expected in expected_defaults.items():
     preference = preferences_by_key.get(key)
@@ -140,6 +141,43 @@ for key, expected in expected_defaults.items():
         raise SystemExit(
             f"Requested default emulation preference {key}: expected {expected}, got {actual}"
         )
+
+settings_model = read("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt")
+for required in (
+    "executorSlotCountScale by sharedPreferences(context, 4",
+    "freeGuestTextureMemory by sharedPreferences(context, false",
+):
+    if required not in settings_model:
+        raise SystemExit(f"Factory default mismatch in Kotlin settings model: {required}")
+
+fragment = read("app/src/main/java/org/stratoemu/strato/settings/GlobalSettingsFragment.kt")
+def keys_for_set(name):
+    match = re.search(rf"private val {name} = setOf\\((.*?)\\)", fragment, re.S)
+    if not match:
+        raise SystemExit(f"Could not inspect settings visibility set: {name}")
+    return set(re.findall(r'"([^"]+)"', match.group(1)))
+visible_keys = keys_for_set("graphicsKeys") | keys_for_set("gpuKeys") | keys_for_set("folderKeys") | {"gpu_driver"}
+general_keys = {
+    "is_docked", "username_value", "profile_picture_value", "system_language",
+    "system_region", "is_internet_enabled", "is_audio_output_disabled"
+}
+xml_keys = set(preferences_by_key)
+unclassified = xml_keys - visible_keys - general_keys
+if unclassified:
+    raise SystemExit(f"Emulation settings without an explicit tab assignment: {sorted(unclassified)}")
+
+parent_by_key = {
+    key: category.get(android_ns + "key")
+    for category in preferences_xml.findall("PreferenceCategory")
+    for item in category
+    for key in [item.get(app_ns + "key") or item.get(android_ns + "key")]
+    if key
+}
+if parent_by_key.get("log_level") != "category_performance":
+    raise SystemExit("Release-visible log_level must be moved to category_performance")
+if parent_by_key.get("validation_layer") != "category_debug":
+    raise SystemExit("Vulkan validation layer must remain in the debug-only category")
+
 
 pt_settings = root / "app/src/main/res/values-pt-rBR/settings_design.xml"
 if not pt_settings.is_file():
@@ -172,6 +210,8 @@ pt_advanced_text = pt_advanced.read_text(encoding="utf-8")
 for translated in ("Perfil", "Personalizado", "Desempenho", "Moderado", "Hardcore"):
     if translated not in pt_advanced_text:
         raise SystemExit(f"Missing Brazilian Portuguese performance profile translation: {translated}")
+if "Padrão do jogo" not in pt_advanced_text or "limitado pela GPU" not in pt_advanced_text:
+    raise SystemExit("Missing Brazilian Portuguese anisotropy choices")
 
 for translated in ("Grade compacta", "Português do Brasil", "A–Z"):
     if translated not in pt_arrays_text:
