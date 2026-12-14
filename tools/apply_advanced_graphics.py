@@ -429,8 +429,8 @@ edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
 # Keep the Kotlin model and XML factory value aligned. Releasing guest texture
 # memory is a compatibility escape hatch, not a safe default for every title.
 edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
-    ("    var freeGuestTextureMemory by sharedPreferences(context, true, prefName = prefName)\\n",
-     "    var freeGuestTextureMemory by sharedPreferences(context, false, prefName = prefName)\\n")
+    ("    var freeGuestTextureMemory by sharedPreferences(context, true, prefName = prefName)\n",
+     "    var freeGuestTextureMemory by sharedPreferences(context, false, prefName = prefName)\n")
 ])
 
 # Resolve the decoded frame by its exact guest surface address. The previous FIFO-only
