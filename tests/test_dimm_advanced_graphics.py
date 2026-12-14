@@ -152,7 +152,7 @@ for required in (
 
 fragment = read("app/src/main/java/org/stratoemu/strato/settings/GlobalSettingsFragment.kt")
 def keys_for_set(name):
-    match = re.search(rf"private val {name} = setOf\\((.*?)\\)", fragment, re.S)
+    match = re.search(rf"private val {name} = setOf\((.*?)\)", fragment, re.S)
     if not match:
         raise SystemExit(f"Could not inspect settings visibility set: {name}")
     return set(re.findall(r'"([^"]+)"', match.group(1)))
