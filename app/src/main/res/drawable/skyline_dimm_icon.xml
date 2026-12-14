@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="512dp" android:height="512dp" android:viewportWidth="512" android:viewportHeight="512">
+    <path android:fillColor="#FF05090F" android:pathData="M0,0h512v512h-512z"/>
+    <path android:fillColor="#FF00BCEB" android:pathData="M256,42a78,78 0,1 0,0.1 0z"/>
+    <path android:fillColor="#FF0878E8" android:pathData="M256,42a78,78 0,0 0,0 156a78,78 0,0 0,0 -156z"/>
+    <path android:fillColor="#AAE9FFFF" android:pathData="M256,42a78,78 0,0 1,0 156c-37,-23 -51,-73 -35,-111c8,-20 20,-35 35,-45z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M256,70 L286,123 L226,123 Z"/>
+    <path android:fillColor="#FF00BCEB" android:pathData="M42,256a78,78 0,1 0,156 0a78,78 0,1 0,-156 0"/>
+    <path android:fillColor="#FF0878E8" android:pathData="M42,256a78,78 0,0 1,156 0c0,31 -18,59 -45,71c-44,-15 -73,-43 -87,-71z"/>
+    <path android:fillColor="#AAE9FFFF" android:pathData="M42,256a78,78 0,0 0,156 0c-23,45 -77,70 -123,49c-20,-10 -33,-27 -33,-49z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M70,256 L123,226 L123,286 Z"/>
+    <path android:fillColor="#FF00D4E8" android:pathData="M314,256a78,78 0,1 0,156 0a78,78 0,1 0,-156 0"/>
+    <path android:fillColor="#FF0878E8" android:pathData="M314,256a78,78 0,0 1,156 0c0,40 -30,72 -67,77c-13,-38 -43,-64 -89,-77z"/>
+    <path android:fillColor="#AAE9FFFF" android:pathData="M314,256a78,78 0,0 0,156 0c-20,39 -62,62 -105,52c-24,-6 -42,-25 -51,-52z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M442,256 L389,226 L389,286 Z"/>
+    <path android:fillColor="#FF0878E8" android:pathData="M256,314a78,78 0,1 0,0.1 0z"/>
+    <path android:fillColor="#FF00BCEB" android:pathData="M256,314a78,78 0,0 1,0 156c-41,-14 -65,-48 -65,-88c0,-31 20,-56 65,-68z"/>
+    <path android:fillColor="#AAE9FFFF" android:pathData="M256,314a78,78 0,0 0,0 156c36,-20 52,-61 42,-99c-7,-26 -20,-45 -42,-57z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M256,442 L226,389 L286,389 Z"/>
+</vector>
