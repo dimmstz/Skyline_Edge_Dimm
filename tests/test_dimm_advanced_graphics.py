@@ -161,7 +161,7 @@ general_keys = {
     "is_docked", "username_value", "profile_picture_value", "system_language",
     "system_region", "is_internet_enabled", "is_audio_output_disabled"
 }
-xml_keys = set(preferences_by_key)
+xml_keys = {key for key, element in preferences_by_key.items() if element.tag != "PreferenceCategory"}
 unclassified = xml_keys - visible_keys - general_keys
 if unclassified:
     raise SystemExit(f"Emulation settings without an explicit tab assignment: {sorted(unclassified)}")
