@@ -1189,3 +1189,46 @@ edit("app/src/main/java/org/stratoemu/strato/MainViewModel.kt", [
         }
 """)
 ])
+
+
+# Align settings preference cards with their row content. Previously the
+# decoration inset the painted card without reserving the same horizontal
+# space in RecyclerView, leaving text and switches visually against the edges.
+edit("app/src/main/java/org/stratoemu/strato/settings/MaliPreferenceCards.kt", [
+    ("    private val side = 12 * density\\n",
+     "    private val side = 14 * density\\n"),
+    ("""        if (!category(parent, parent.getChildAdapterPosition(view))) {
+            outRect.top = gap
+            outRect.bottom = gap
+        }
+""",
+     """        if (!category(parent, parent.getChildAdapterPosition(view))) {
+            outRect.left = side.toInt()
+            outRect.right = side.toInt()
+            outRect.top = gap
+            outRect.bottom = gap
+        }
+"""),
+    ("""            val rect = RectF(child.left.toFloat() + side, child.top.toFloat(),
+                child.right.toFloat() - side, child.bottom.toFloat())
+""",
+     """            val rect = RectF(child.left.toFloat(), child.top.toFloat(),
+                child.right.toFloat(), child.bottom.toFloat())
+""")
+])
+
+# Keep the horizontal tab pills readable and centered on phone-sized screens.
+edit("app/src/main/res/values/settings_design.xml", [
+    ("""    </style>
+    <string name="settings_hub_title">Settings</string>
+""",
+     """    </style>
+    <style name="SettingsTabTextAppearance" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+    <string name="settings_hub_title">Settings</string>
+""")
+])
