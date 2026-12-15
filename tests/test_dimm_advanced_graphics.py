@@ -384,4 +384,58 @@ if "import org.stratoemu.strato.loader.openSeekableRomDescriptor" not in emulati
     raise SystemExit("Game launch is missing the seekable descriptor helper import")
 
 
-print(f"PASS: {len(checks)} end-to-end graphics/video integration checks.")
+# Native settings branding and alignment regression checks.
+settings_layout = ET.parse(root / "app/src/main/res/layout/settings_activity.xml").getroot()
+settings_logo = next((node for node in settings_layout.iter()
+                      if node.tag == "ImageView"
+                      and node.get("{http://schemas.android.com/apk/res/android}contentDescription") == "@string/app_name"), None)
+if settings_logo is None:
+    raise SystemExit("Settings banner is missing the Skyline Dimm logo")
+for attr, expected in (
+    ("src", "@drawable/skyline_dimm_header"),
+    ("layout_width", "56dp"),
+    ("layout_height", "56dp"),
+    ("scaleType", "fitCenter"),
+    ("adjustViewBounds", "true"),
+):
+    actual = settings_logo.get("{http://schemas.android.com/apk/res/android}" + attr)
+    if actual != expected:
+        raise SystemExit(f"Settings logo {attr}: expected {expected}, got {actual}")
+
+settings_tabs = next((node for node in settings_layout.iter()
+                      if node.tag.endswith("TabLayout")
+                      and node.get("{http://schemas.android.com/apk/res/android}id") == "@+id/settings_tabs"), None)
+if settings_tabs is None:
+    raise SystemExit("Settings tab pill row is missing")
+for attr, expected in (
+    ("tabGravity", "center"),
+    ("tabMode", "scrollable"),
+    ("tabMinWidth", "0dp"),
+    ("tabPaddingStart", "8dp"),
+    ("tabPaddingEnd", "8dp"),
+    ("tabTextAppearance", "@style/SettingsTabTextAppearance"),
+):
+    actual = settings_tabs.get("{http://schemas.android.com/apk/res-auto}" + attr)
+    if actual != expected:
+        raise SystemExit(f"Settings tabs {attr}: expected {expected}, got {actual}")
+
+cards = read("app/src/main/java/org/stratoemu/strato/settings/MaliPreferenceCards.kt")
+for required in (
+    "outRect.left = side.toInt()",
+    "outRect.right = side.toInt()",
+    "outRect.top = gap",
+    "outRect.bottom = gap",
+    "val rect = RectF(child.left.toFloat(), child.top.toFloat(),",
+    "child.right.toFloat(), child.bottom.toFloat())",
+):
+    if required not in cards:
+        raise SystemExit(f"Settings preference card alignment missing: {required}")
+if "child.left.toFloat() + side" in cards or "child.right.toFloat() - side" in cards:
+    raise SystemExit("Settings cards still use decorative-only side insets without row offsets")
+
+tab_style = read("app/src/main/res/values/settings_design.xml")
+for required in ("SettingsTabTextAppearance", "android:textSize", "13sp", "android:textAllCaps"):
+    if required not in tab_style:
+        raise SystemExit(f"Settings tab typography missing: {required}")
+
+print(f"PASS: {len(checks)} end-to-end graphics/video integration checks plus settings branding/layout checks.")
