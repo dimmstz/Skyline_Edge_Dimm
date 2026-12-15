@@ -1195,8 +1195,8 @@ edit("app/src/main/java/org/stratoemu/strato/MainViewModel.kt", [
 # decoration inset the painted card without reserving the same horizontal
 # space in RecyclerView, leaving text and switches visually against the edges.
 edit("app/src/main/java/org/stratoemu/strato/settings/MaliPreferenceCards.kt", [
-    ("    private val side = 12 * density\\n",
-     "    private val side = 14 * density\\n"),
+    ("    private val side = 12 * density",
+     "    private val side = 14 * density"),
     ("""        if (!category(parent, parent.getChildAdapterPosition(view))) {
             outRect.top = gap
             outRect.bottom = gap
