@@ -26,7 +26,7 @@ assert search_bar.get(android + "visibility") == "visible", "The search bar must
 logo = next((view for view in views if view.tag == "ImageView"
              and view.get(android + "contentDescription") == "@string/app_name"), None)
 assert logo is not None, "Skyline Dimm logo must be present in the games-screen header."
-assert logo.get(android + "src") == "@drawable/skyline_dimm_foreground"
+assert logo.get(android + "src") == "@drawable/skyline_dimm_header"
 assert logo.get(android + "layout_width") == "42dp" and logo.get(android + "layout_height") == "42dp"
 assert logo.get(android + "scaleType") == "fitCenter"
 assert logo.get(android + "adjustViewBounds") == "true"
@@ -48,8 +48,7 @@ assert (
 ), "Adaptive icon artwork must be scaled into the centered Android safe zone."
 header_icon = ET.parse(root / "app/src/main/res/drawable/skyline_dimm_header.xml").getroot()
 header_group = next((node for node in header_icon.iter() if node.tag == "group"), None)
-assert header_group is not None and header_group.get(android + "scaleX") is None, \\
-    "In-app header logo must use the full-size centered artwork."
+assert (header_group is not None and header_group.get(android + "scaleX") is None), "In-app header logo must use the full-size centered artwork."
 strings = ET.parse(root / "app/src/main/res/values/strings.xml").getroot()
 app_name = strings.find("string[@name='app_name']")
 assert app_name is not None and app_name.text == "Skyline Dimm"
