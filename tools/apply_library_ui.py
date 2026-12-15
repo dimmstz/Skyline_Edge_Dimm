@@ -76,7 +76,7 @@ brand_logo = next((e for e in root_node.iter()
                    if e.tag == "ImageView" and e.get(ns + "src") == "@drawable/strato_mali_logo_transparent"), None)
 if brand_logo is None:
     raise SystemExit("main_activity.xml: original Strato Mali logo anchor not found")
-brand_logo.set(ns + "src", "@drawable/skyline_dimm_foreground")
+brand_logo.set(ns + "src", "@drawable/skyline_dimm_header")
 brand_logo.set(ns + "layout_width", "42dp")
 brand_logo.set(ns + "layout_height", "42dp")
 brand_logo.set(ns + "scaleType", "fitCenter")
