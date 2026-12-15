@@ -284,39 +284,43 @@ manifest.write_text(manifest_text, encoding="utf-8")
 if not adaptive.is_file() or not foreground.is_file():
     raise SystemExit("Skyline Dimm adaptive launcher icon resources were not created")
 # Reuse the exact same Skyline Dimm mark in the Settings banner.
+# Use literal XML replacements rather than ElementTree so Android view-binding
+# IDs, include tags and namespace declarations remain byte-for-byte intact.
 settings_layout = res / "layout/settings_activity.xml"
-if not settings_layout.is_file():
-    raise SystemExit("Required native settings layout missing: layout/settings_activity.xml")
-settings_tree = ET.parse(settings_layout)
-settings_root = settings_tree.getroot()
-android_ns = "{http://schemas.android.com/apk/res/android}"
-app_ns = "{http://schemas.android.com/apk/res-auto}"
-settings_logo = next((node for node in settings_root.iter()
-                      if node.tag == "ImageView"
-                      and node.get(android_ns + "contentDescription") == "@string/app_name"), None)
-if settings_logo is None:
-    raise SystemExit("Settings banner logo anchor not found")
-settings_logo.set(android_ns + "src", "@drawable/skyline_dimm_header")
-settings_logo.set(android_ns + "layout_width", "56dp")
-settings_logo.set(android_ns + "layout_height", "56dp")
-settings_logo.set(android_ns + "scaleType", "fitCenter")
-settings_logo.set(android_ns + "adjustViewBounds", "true")
-settings_logo.set(android_ns + "padding", "2dp")
-
-settings_tabs = next((node for node in settings_root.iter()
-                      if node.tag.endswith("TabLayout")
-                      and node.get(android_ns + "id") == "@+id/settings_tabs"), None)
-if settings_tabs is None:
-    raise SystemExit("Settings tab pill layout anchor not found")
-settings_tabs.set(app_ns + "tabGravity", "center")
-settings_tabs.set(app_ns + "tabMode", "scrollable")
-settings_tabs.set(app_ns + "tabMinWidth", "0dp")
-settings_tabs.set(app_ns + "tabPaddingStart", "8dp")
-settings_tabs.set(app_ns + "tabPaddingEnd", "8dp")
-settings_tabs.set(app_ns + "tabContentStart", "12dp")
-settings_tabs.set(app_ns + "tabIndicatorFullWidth", "false")
-settings_tabs.set(app_ns + "tabTextAppearance", "@style/SettingsTabTextAppearance")
-ET.indent(settings_tree, space="    ")
-settings_tree.write(settings_layout, encoding="utf-8", xml_declaration=True)
-
+replace_once(settings_layout,
+    """                    <ImageView
+                        android:layout_width="72dp"
+                        android:layout_height="72dp"
+                        android:contentDescription="@string/app_name"
+                        android:src="@drawable/strato_mali_logo_transparent" />""",
+    """                    <ImageView
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:adjustViewBounds="true"
+                        android:contentDescription="@string/app_name"
+                        android:padding="2dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/skyline_dimm_header" />""")
+replace_once(settings_layout,
+    """                app:tabMode="scrollable"
+                app:tabGravity="start"
+                app:tabTextColor="@color/settings_secondary_text"
+                app:tabSelectedTextColor="@color/settings_on_container"
+                app:tabIndicator="@drawable/mali_settings_tab_indicator"
+                app:tabIndicatorGravity="stretch"
+                app:tabIndicatorFullWidth="true"
+                app:tabInlineLabel="true"
+                app:tabMinWidth="80dp" />""",
+    """                app:tabMode="scrollable"
+                app:tabGravity="center"
+                app:tabTextColor="@color/settings_secondary_text"
+                app:tabSelectedTextColor="@color/settings_on_container"
+                app:tabIndicator="@drawable/mali_settings_tab_indicator"
+                app:tabIndicatorGravity="stretch"
+                app:tabIndicatorFullWidth="false"
+                app:tabInlineLabel="true"
+                app:tabPaddingStart="8dp"
+                app:tabPaddingEnd="8dp"
+                app:tabMinWidth="0dp"
+                app:tabTextAppearance="@style/SettingsTabTextAppearance" />""")
 print("Applied Skyline Dimm Pix branding, shared Settings logo and centered settings tabs.")
