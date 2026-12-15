@@ -413,6 +413,7 @@ for attr, expected in (
     ("tabMinWidth", "0dp"),
     ("tabPaddingStart", "8dp"),
     ("tabPaddingEnd", "8dp"),
+    ("tabIndicatorFullWidth", "false"),
     ("tabTextAppearance", "@style/SettingsTabTextAppearance"),
 ):
     actual = settings_tabs.get("{http://schemas.android.com/apk/res-auto}" + attr)
