@@ -198,7 +198,8 @@ foreground.write_text("""<?xml version="1.0" encoding="utf-8"?>
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <group>
+    <!-- Keep all four symbols inside Android's 66dp adaptive-icon safe zone. -->
+    <group android:scaleX="0.72" android:scaleY="0.72" android:pivotX="54" android:pivotY="54">
         <path android:pathData="M54,8.5a18.5,18.5 0,1 0,0.1 0z">
             <aapt:attr name="android:fillColor">
                 <gradient android:type="radial" android:centerX="62" android:centerY="17"
@@ -244,6 +245,22 @@ foreground.write_text("""<?xml version="1.0" encoding="utf-8"?>
     </group>
 </vector>
 """, encoding="utf-8")
+
+# Replace the actual app label and user-facing legacy branding strings.
+base_strings = root / "app/src/main/res/values/strings.xml"
+if not base_strings.is_file():
+    raise SystemExit("Required app strings resource missing")
+strings_tree = ET.parse(base_strings)
+strings_root = strings_tree.getroot()
+app_name = strings_root.find("string[@name='app_name']")
+if app_name is None:
+    raise SystemExit("app_name resource missing")
+app_name.text = "Skyline Dimm"
+for node in strings_root.findall("string"):
+    if node.text:
+        node.text = node.text.replace("Strato Mali", "Skyline Dimm")
+ET.indent(strings_tree, space="    ")
+strings_tree.write(base_strings, encoding="utf-8", xml_declaration=True)
 
 manifest = root / "app/src/main/AndroidManifest.xml"
 manifest_text = manifest.read_text(encoding="utf-8")
