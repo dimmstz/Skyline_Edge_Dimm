@@ -52,6 +52,12 @@ assert (header_group is not None and header_group.get(android + "scaleX") is Non
 strings = ET.parse(root / "app/src/main/res/values/strings.xml").getroot()
 app_name = strings.find("string[@name='app_name']")
 assert app_name is not None and app_name.text == "Skyline Dimm"
+all_string_text = " ".join((node.text or "") for node in strings.findall("string"))
+assert "Strato Mali" not in all_string_text, "Legacy product name must not remain in user-facing app strings."
+
+main_layout = (root / "app/src/main/res/layout/main_activity.xml").read_text(encoding="utf-8")
+assert "@drawable/strato_mali_logo_transparent" not in main_layout
+assert 'android:text="Strato"' not in main_layout and 'android:text=" Mali"' not in main_layout
 
 main = (root / "app/src/main/java/org/stratoemu/strato/MainActivity.kt").read_text(encoding="utf-8")
 assert "binding.searchIcon" not in main, "MainActivity must not reference the removed header search button."
