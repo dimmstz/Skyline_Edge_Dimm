@@ -246,6 +246,16 @@ foreground.write_text("""<?xml version="1.0" encoding="utf-8"?>
 </vector>
 """, encoding="utf-8")
 
+# Use an unscaled copy of the same mark in the in-app games header;
+# only the adaptive launcher foreground is reduced to Android's safe zone.
+header_foreground = res / "drawable/skyline_dimm_header.xml"
+header_xml = foreground.read_text(encoding="utf-8")
+header_xml = header_xml.replace(
+    'android:scaleX="0.72" android:scaleY="0.72" android:pivotX="54" android:pivotY="54"',
+    ''
+)
+header_foreground.write_text(header_xml, encoding="utf-8")
+
 # Replace the actual app label and user-facing legacy branding strings.
 base_strings = root / "app/src/main/res/values/strings.xml"
 if not base_strings.is_file():
