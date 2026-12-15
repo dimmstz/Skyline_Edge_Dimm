@@ -41,8 +41,15 @@ assert dimm.get(android + "textColor") == "@color/mali_cyan"
 
 launcher = ET.parse(root / "app/src/main/res/drawable/skyline_dimm_foreground.xml").getroot()
 group = next((node for node in launcher.iter() if node.tag == "group"), None)
-assert group is not None and group.get(android + "scaleX") == "0.72" and group.get(android + "scaleY") == "0.72", \\
-    "Adaptive icon artwork must be scaled into the centered Android safe zone."
+assert (
+    group is not None
+    and group.get(android + "scaleX") == "0.72"
+    and group.get(android + "scaleY") == "0.72"
+), "Adaptive icon artwork must be scaled into the centered Android safe zone."
+header_icon = ET.parse(root / "app/src/main/res/drawable/skyline_dimm_header.xml").getroot()
+header_group = next((node for node in header_icon.iter() if node.tag == "group"), None)
+assert header_group is not None and header_group.get(android + "scaleX") is None, \\
+    "In-app header logo must use the full-size centered artwork."
 strings = ET.parse(root / "app/src/main/res/values/strings.xml").getroot()
 app_name = strings.find("string[@name='app_name']")
 assert app_name is not None and app_name.text == "Skyline Dimm"
