@@ -283,4 +283,39 @@ manifest_text = manifest_text.replace(old_icon, new_icon)
 manifest.write_text(manifest_text, encoding="utf-8")
 if not adaptive.is_file() or not foreground.is_file():
     raise SystemExit("Skyline Dimm adaptive launcher icon resources were not created")
-print("Applied Skyline Dimm Pix branding and native adaptive launcher icon.")
+# Reuse the exact same Skyline Dimm mark in the Settings banner.
+settings_layout = res / "layout/settings_activity.xml"
+if not settings_layout.is_file():
+    raise SystemExit("Required native settings layout missing: layout/settings_activity.xml")
+settings_tree = ET.parse(settings_layout)
+settings_root = settings_tree.getroot()
+android_ns = "{http://schemas.android.com/apk/res/android}"
+app_ns = "{http://schemas.android.com/apk/res-auto}"
+settings_logo = next((node for node in settings_root.iter()
+                      if node.tag == "ImageView"
+                      and node.get(android_ns + "contentDescription") == "@string/app_name"), None)
+if settings_logo is None:
+    raise SystemExit("Settings banner logo anchor not found")
+settings_logo.set(android_ns + "src", "@drawable/skyline_dimm_header")
+settings_logo.set(android_ns + "layout_width", "56dp")
+settings_logo.set(android_ns + "layout_height", "56dp")
+settings_logo.set(android_ns + "scaleType", "fitCenter")
+settings_logo.set(android_ns + "adjustViewBounds", "true")
+settings_logo.set(android_ns + "padding", "2dp")
+
+settings_tabs = next((node for node in settings_root.iter()
+                      if node.tag.endswith("TabLayout")
+                      and node.get(android_ns + "id") == "@+id/settings_tabs"), None)
+if settings_tabs is None:
+    raise SystemExit("Settings tab pill layout anchor not found")
+settings_tabs.set(app_ns + "tabGravity", "center")
+settings_tabs.set(app_ns + "tabMode", "scrollable")
+settings_tabs.set(app_ns + "tabMinWidth", "0dp")
+settings_tabs.set(app_ns + "tabPaddingStart", "8dp")
+settings_tabs.set(app_ns + "tabPaddingEnd", "8dp")
+settings_tabs.set(app_ns + "tabContentStart", "12dp")
+settings_tabs.set(app_ns + "tabTextAppearance", "@style/SettingsTabTextAppearance")
+ET.indent(settings_tree, space="    ")
+settings_tree.write(settings_layout, encoding="utf-8", xml_declaration=True)
+
+print("Applied Skyline Dimm Pix branding, shared Settings logo and centered settings tabs.")
