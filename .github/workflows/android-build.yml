@@ -476,56 +476,6 @@ jobs:
             echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Configure Dimm package identity and safe native release
-        working-directory: reference/strato
-        shell: bash
-        env:
-          DIMM_VERSION_NAME: ${{ steps.version.outputs.version_name }}
-          DIMM_VERSION_CODE: ${{ steps.version.outputs.version_code }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import os
-
-          gradle = Path("app/build.gradle")
-          if not gradle.is_file():
-              raise SystemExit("Strato app/build.gradle was not found.")
-          source = gradle.read_text(encoding="utf-8")
-          required = {
-              'applicationId "com.lukevalen.stratomali"': 'applicationId "com.dimm.skyline"',
-              'minSdk 29': 'minSdk 29',
-              'targetSdk 33': 'targetSdk 33',
-              'versionCode getGitVersionCode()': 'versionCode Integer.parseInt(System.getenv("DIMM_VERSION_CODE"))',
-              'versionName "0.0.4-1"': 'versionName System.getenv("DIMM_VERSION_NAME")',
-              'signingConfig signingConfigs.debug': 'signingConfig signingConfigs.release',
-          }
-          for old, new in required.items():
-              if old not in source:
-                  raise SystemExit(f"Expected upstream Gradle setting not found: {old!r}")
-              source = source.replace(old, new, 1)
-          if "debuggable true" not in source:
-              raise SystemExit("Expected upstream debuggable release setting was not found.")
-          source = source.replace("debuggable true", "debuggable false", 1)
-          if "    signingConfigs {" not in source:
-              marker = '    buildTypes {'
-              signing = '''    signingConfigs {
-                  release {
-                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
-                      storePassword System.getenv("ANDROID_STORE_PASSWORD")
-                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
-                  }
-              }
-
-          '''
-              if marker not in source:
-                  raise SystemExit("Could not locate Android buildTypes block for release signing.")
-              source = source.replace(marker, signing + marker, 1)
-          gradle.write_text(source, encoding="utf-8")
-          print("Configured com.dimm.skyline, canonical version, minSdk 29/targetSdk 33, non-debuggable release and CI keystore signing.")
-          PY
-
       - name: Restore Gradle cache
         uses: actions/cache@v4
         with:
@@ -590,7 +540,7 @@ jobs:
           grep -q "versionCode='${{ steps.version.outputs.version_code }}'" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"
           grep -q "versionName='${{ steps.version.outputs.version_name }}'" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"
           grep -q "sdkVersion:'29'" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"
-          grep -q "targetSdkVersion:'33'" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"
+          grep -q "targetSdkVersion:'35'" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"
           grep -q "native-code: 'arm64-v8a'" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"
           if grep -q "application-debuggable" "$GITHUB_WORKSPACE/reference-dist/APK-METADATA.txt"; then
             echo "::error::Native release APK is debuggable; refusing to upload or publish it."
