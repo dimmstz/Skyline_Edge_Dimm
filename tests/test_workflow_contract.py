@@ -27,7 +27,7 @@ checks = {
     "existing release tags are rejected": "Refuse to overwrite an existing version tag" in workflow,
     "APK alignment is checked": 'zipalign" -c -v 4 "$RELEASE_APK"' in workflow,
     "native APK ZIP integrity is checked": 'unzip -tq "$NATIVE_APK"' in workflow,
-    "native APK minSdk and targetSdk are checked": 'sdkVersion:\'23\'' in workflow and 'targetSdkVersion:\'35\'' in workflow,
+    "native APK minSdk and targetSdk are checked": "sdkVersion:'23'" in workflow and "targetSdkVersion:'35'" in workflow,
     "native APK ARM64 ABI is checked": "native-code: 'arm64-v8a'" in workflow,
     "native library ELF64/AArch64 machine is checked": 'machine != 183' in workflow and 'library[4] != 2' in workflow,
     "native publication rejects existing tags on push and manual runs": "if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}" in workflow,
