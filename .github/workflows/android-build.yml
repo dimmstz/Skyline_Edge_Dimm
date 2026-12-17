@@ -556,7 +556,7 @@ jobs:
           import sys
 
           library = pathlib.Path(sys.argv[1]).read_bytes()
-          if len(library) < 64 or library[:4] != b"\\x7fELF":
+          if len(library) < 64 or library[:4] != b"\x7fELF":
               raise SystemExit("libskyline.so is missing or is not a valid ELF file")
           if library[4] != 2 or library[5] != 1:
               raise SystemExit("libskyline.so must be ELF64 little-endian")
