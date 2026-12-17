@@ -487,7 +487,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import os
-          import re
 
           gradle = Path("app/build.gradle")
           if not gradle.is_file():
@@ -505,10 +504,10 @@ jobs:
               if old not in source:
                   raise SystemExit(f"Expected upstream Gradle setting not found: {old!r}")
               source = source.replace(old, new, 1)
-          source, count = re.subn(r'(release\\s*\\{\\s*)debuggable\\s+true', r'\\1debuggable false', source, count=1)
-          if count != 1:
-              raise SystemExit('Could not safely disable debuggable mode for the release build.')
-          if not re.search(r'(?m)^\\s*signingConfigs\\s*\\{', source):
+          if "debuggable true" not in source:
+              raise SystemExit("Expected upstream debuggable release setting was not found.")
+          source = source.replace("debuggable true", "debuggable false", 1)
+          if "    signingConfigs {" not in source:
               marker = '    buildTypes {'
               signing = '''    signingConfigs {
                   release {
