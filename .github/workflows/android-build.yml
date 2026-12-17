@@ -487,6 +487,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import os
+          import re
 
           gradle = Path("app/build.gradle")
           if not gradle.is_file():
@@ -498,14 +499,16 @@ jobs:
               'targetSdk 33': 'targetSdk 33',
               'versionCode getGitVersionCode()': 'versionCode Integer.parseInt(System.getenv("DIMM_VERSION_CODE"))',
               'versionName "0.0.4-1"': 'versionName System.getenv("DIMM_VERSION_NAME")',
-              'release {\\n            debuggable true': 'release {\\n            debuggable false',
               'signingConfig signingConfigs.debug': 'signingConfig signingConfigs.release',
           }
           for old, new in required.items():
               if old not in source:
                   raise SystemExit(f"Expected upstream Gradle setting not found: {old!r}")
               source = source.replace(old, new, 1)
-          if 'signingConfigs {\\n        release {' not in source:
+          source, count = re.subn(r'(release\\s*\\{\\s*)debuggable\\s+true', r'\\1debuggable false', source, count=1)
+          if count != 1:
+              raise SystemExit('Could not safely disable debuggable mode for the release build.')
+          if not re.search(r'(?m)^\\s*signingConfigs\\s*\\{', source):
               marker = '    buildTypes {'
               signing = '''    signingConfigs {
                   release {
