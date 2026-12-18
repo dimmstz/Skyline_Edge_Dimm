@@ -1,4 +1,4 @@
-name: Android CI and Release
+name: Skyline Dimm - CI, Native Build and Release
 
 on:
   push:
@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build and verify Android packages
+    name: Build scaffold diagnostics (not the emulator release)
     outputs:
       version_name: ${{ steps.version.outputs.version_name }}
       version_code: ${{ steps.version.outputs.version_code }}
@@ -201,9 +201,9 @@ jobs:
           test -s "$RELEASE_AAB"
 
           mkdir -p dist
-          cp "$DEBUG_APK" dist/SkylineDimm-debug.apk
-          cp "$RELEASE_APK" dist/SkylineDimm-release.apk
-          cp "$RELEASE_AAB" dist/SkylineDimm-release.aab
+          cp "$DEBUG_APK" dist/SkylineDimm-Scaffold-debug.apk
+          cp "$RELEASE_APK" dist/SkylineDimm-Scaffold-release.apk
+          cp "$RELEASE_AAB" dist/SkylineDimm-Scaffold-release.aab
 
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$DEBUG_APK" > dist/DEBUG-METADATA.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RELEASE_APK" > dist/RELEASE-METADATA.txt
@@ -215,8 +215,8 @@ jobs:
           unzip -t "$RELEASE_AAB" >/dev/null
 
           if [ -n "${ANDROID_KEYSTORE_PATH:-}" ]; then
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/SkylineDimm-release.apk
-            jarsigner -verify dist/SkylineDimm-release.aab
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/SkylineDimm-Scaffold-release.apk
+            jarsigner -verify dist/SkylineDimm-Scaffold-release.aab
             printf '%s\\n' "Release APK/AAB signed with configured repository secrets." > dist/SIGNING_STATUS.txt
           else
             printf '%s\\n' "Release APK/AAB are unsigned. Install the signed debug APK for local testing, or configure the four signing secrets." > dist/SIGNING_STATUS.txt
@@ -224,90 +224,16 @@ jobs:
 
           (
             cd dist
-            sha256sum SkylineDimm-debug.apk SkylineDimm-release.apk SkylineDimm-release.aab SIGNING_STATUS.txt > SHA256SUMS.txt
+            sha256sum SkylineDimm-Scaffold-debug.apk SkylineDimm-Scaffold-release.apk SkylineDimm-Scaffold-release.aab SIGNING_STATUS.txt > SHA256SUMS.txt
           )
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: SkylineDimm-Android-${{ github.run_number }}
+          name: SkylineDimm-Scaffold-Android-${{ github.run_number }}
           path: dist/
           if-no-files-found: error
           retention-days: 30
-
-  publish-android-release:
-    name: Publish verified Android APK and AAB
-    needs: [build]
-    if: ${{ success() && needs.build.outputs.persistent_signing == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') }}
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - name: Download verified Android packages
-        uses: actions/download-artifact@v4
-        with:
-          name: SkylineDimm-Android-${{ github.run_number }}
-          path: release-assets
-
-      - name: Verify release APK, AAB and checksums
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -s release-assets/SkylineDimm-release.apk
-          test -s release-assets/SkylineDimm-release.aab
-          test -s release-assets/SHA256SUMS.txt
-          unzip -t release-assets/SkylineDimm-release.aab >/dev/null
-          (cd release-assets && sha256sum --check SHA256SUMS.txt)
-          echo "Verified APK and AAB are ready for publication."
-
-      - name: Refuse to overwrite an existing version tag
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          status="$(curl --silent --show-error --output "$RUNNER_TEMP/tag-response.json" --write-out '%{http_code}' \
-            --header "Accept: application/vnd.github+json" \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG")"
-          case "$status" in
-            404) ;;
-            200)
-              echo "::error::Release tag $RELEASE_TAG already exists. Bump VERSION_NAME, VERSION_CODE and RELEASE_TAG before publishing."
-              exit 1
-              ;;
-            *)
-              echo "::error::Could not verify release tag availability (HTTP $status)."
-              exit 1
-              ;;
-          esac
-
-      - name: Create or update version tag and GitHub release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.build.outputs.release_tag }}
-          target_commitish: ${{ github.sha }}
-          name: Skyline Dimm ${{ needs.build.outputs.version_name }}
-          body: |
-            Automated Android release from the `master` branch.
-
-            - Version: ${{ needs.build.outputs.version_name }} (versionCode ${{ needs.build.outputs.version_code }})
-            - APK: SkylineDimm-release.apk
-            - Android App Bundle: SkylineDimm-release.aab
-            - Signature status: see SIGNING_STATUS.txt
-            - SHA-256 checksums: SHA256SUMS.txt
-
-            The APK/AAB passed CI output and package validation. If unsigned, configure the Android signing secrets before installing over an existing signed build.
-          files: |
-            release-assets/SkylineDimm-release.apk
-            release-assets/SkylineDimm-release.aab
-            release-assets/SIGNING_STATUS.txt
-            release-assets/SHA256SUMS.txt
-          fail_on_unmatched_files: true
-          generate_release_notes: true
-          make_latest: true
 
   reference-core-build:
     name: Build Strato graphics/video core for Skyline Dimm
@@ -583,12 +509,12 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  publish-reference-release:
-    name: Publish verified native Skyline Dimm APK
-    needs: [build, reference-core-build, publish-android-release]
+  publish-native-release:
+    name: Publish native ARM64 emulator release
+    needs: [build, reference-core-build]
     permissions:
       contents: write
-    if: ${{ always() && needs.build.result == 'success' && needs.reference-core-build.result == 'success' && needs.reference-core-build.outputs.persistent_signing == 'true' && (needs.publish-android-release.result == 'success' || needs.publish-android-release.result == 'skipped') && ((github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) || (github.event_name == 'workflow_dispatch' && inputs.build_reference_core)) }}
+    if: ${{ success() && needs.build.result == 'success' && needs.reference-core-build.result == 'success' && needs.reference-core-build.outputs.persistent_signing == 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/master') || (github.event_name == 'workflow_dispatch' && inputs.build_reference_core)) }}
     runs-on: ubuntu-24.04
     steps:
       - name: Download verified native APK
@@ -597,7 +523,7 @@ jobs:
           name: Skyline-Dimm-Advanced-Graphics-Video-APK
           path: release-assets
 
-      - name: Verify release files and hashes
+      - name: Verify native release APK and reject scaffold packages
         shell: bash
         run: |
           set -euo pipefail
@@ -605,22 +531,47 @@ jobs:
           test -s release-assets/APK-METADATA.txt
           test -s release-assets/SHA256SUMS.txt
           test -s release-assets/BUILD-INFO.txt
+          NATIVE_APK="release-assets/SkylineDimm-M23-ARM64.apk"
+          APK_BYTES="$(stat -c '%s' "$NATIVE_APK")"
+          if [ "$APK_BYTES" -lt 10485760 ]; then
+            echo "::error::Native release APK is unexpectedly small ($APK_BYTES bytes); refusing to publish a scaffold or incomplete APK."
+            exit 1
+          fi
+          unzip -tq "$NATIVE_APK" >/dev/null
+          unzip -l "$NATIVE_APK" | grep -F "lib/arm64-v8a/libskyline.so"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$NATIVE_APK" > "$RUNNER_TEMP/native-badging.txt"
           grep -q "package: name='com.dimm.skyline'" release-assets/APK-METADATA.txt
           grep -q "versionCode='${{ needs.reference-core-build.outputs.version_code }}'" release-assets/APK-METADATA.txt
           grep -q "versionName='${{ needs.reference-core-build.outputs.version_name }}'" release-assets/APK-METADATA.txt
           (cd release-assets && sha256sum --check SHA256SUMS.txt)
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$NATIVE_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$NATIVE_APK"
 
-      # The Android release job may already have created this version tag/release.
-      # softprops/action-gh-release updates that release and appends the native APK.
-      # A manual native-only run creates the release when it does not exist.
+      - name: Refuse to overwrite an existing version tag
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.reference-core-build.outputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          status="$(curl --silent --show-error --output "$RUNNER_TEMP/tag-response.json" --write-out '%{http_code}' \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG")"
+          case "$status" in
+            404) ;;
+            200) echo "::error::Tag $RELEASE_TAG already exists. Bump version.properties before release."; exit 1 ;;
+            *) echo "::error::Could not verify tag availability (HTTP $status)."; exit 1 ;;
+          esac
+
       - name: Publish native emulator release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.reference-core-build.outputs.release_tag }}
           target_commitish: ${{ github.sha }}
-          name: Skyline Dimm ${{ needs.reference-core-build.outputs.version_name }} - Advanced graphics and video
+          name: Skyline Dimm ${{ needs.reference-core-build.outputs.version_name }} (Native ARM64)
           body: |
-            Native ARM64 Android build based on the pinned Strato/Skyline source.
+            **Official native ARM64 emulator package.** This release contains only the native Strato/Skyline APK; the small scaffold/diagnostic APK and AAB are CI artifacts and are intentionally not attached here.
 
             - Package: com.dimm.skyline
             - Version: ${{ needs.reference-core-build.outputs.version_name }} (versionCode ${{ needs.reference-core-build.outputs.version_code }})
@@ -650,9 +601,9 @@ jobs:
 # Versioning policy:
 # - version.properties is the single source of truth for VERSION_NAME, VERSION_CODE and RELEASE_TAG.
 # - Bump all three values together for each intended native release.
-# - A successful master/main Android build publishes the verified release APK and AAB under RELEASE_TAG.
-# - The native Strato APK is attached to the same versioned release when persistent signing is configured.
-# - Native publication reuses a release created by publish-android-release; it must not reject its tag.
+# - The scaffold Android package is a diagnostic CI artifact only and is never attached to a GitHub Release.
+# - Only the verified, persistently signed native ARM64 APK is published under RELEASE_TAG.
+# - The native release job creates the tag once and refuses to overwrite an existing version.
 # - Run numbers never become app versions.
 # - Tag-triggered runs are skipped to prevent recursive duplicate builds/releases.
 
