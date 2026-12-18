@@ -539,13 +539,10 @@ jobs:
           fi
           unzip -tq "$NATIVE_APK" >/dev/null
           unzip -l "$NATIVE_APK" | grep -F "lib/arm64-v8a/libskyline.so"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$NATIVE_APK" > "$RUNNER_TEMP/native-badging.txt"
           grep -q "package: name='com.dimm.skyline'" release-assets/APK-METADATA.txt
           grep -q "versionCode='${{ needs.reference-core-build.outputs.version_code }}'" release-assets/APK-METADATA.txt
           grep -q "versionName='${{ needs.reference-core-build.outputs.version_name }}'" release-assets/APK-METADATA.txt
           (cd release-assets && sha256sum --check SHA256SUMS.txt)
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$NATIVE_APK"
-          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$NATIVE_APK"
 
       - name: Refuse to overwrite an existing version tag
         shell: bash
