@@ -180,4 +180,147 @@ tree.write(strings_file, encoding="utf-8", xml_declaration=True)
 
 gradle = root / "app/build.gradle"
 replace_once(gradle, "    /* Other Java */\n", "    /* Other Java */\n    implementation 'com.google.zxing:core:3.5.3'\n")
-print("Applied Skyline Dimm Pix support dialog, offline QR generation and copy-to-clipboard.")
+# Install the actual Android adaptive launcher icon in the native Strato app.
+# The manifest already references @drawable/logo_skyline; keep that contract and
+# replace the upstream foreground artwork with the Skyline Dimm four-way icon.
+res = root / "app/src/main/res"
+adaptive = res / "drawable/logo_skyline.xml"
+adaptive.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/logoBackground" />
+    <foreground android:drawable="@drawable/skyline_dimm_foreground" />
+</adaptive-icon>
+""", encoding="utf-8")
+
+foreground = res / "drawable/skyline_dimm_foreground.xml"
+foreground.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Keep all four symbols inside Android's 66dp adaptive-icon safe zone. -->
+    <group android:scaleX="0.72" android:scaleY="0.72" android:pivotX="54" android:pivotY="54">
+        <path android:pathData="M54,8.5a18.5,18.5 0,1 0,0.1 0z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="62" android:centerY="17"
+                    android:gradientRadius="29">
+                    <item android:offset="0" android:color="#FFB8F5FF"/>
+                    <item android:offset="0.42" android:color="#FF00D8F4"/>
+                    <item android:offset="1" android:color="#FF0877E8"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M27,35.5a18.5,18.5 0,1 0,0.1 0z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="19" android:centerY="28"
+                    android:gradientRadius="30">
+                    <item android:offset="0" android:color="#FFDCEBFF"/>
+                    <item android:offset="0.48" android:color="#FF9BC8FF"/>
+                    <item android:offset="1" android:color="#FF0877E8"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M81,35.5a18.5,18.5 0,1 0,0.1 0z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="88" android:centerY="27"
+                    android:gradientRadius="30">
+                    <item android:offset="0" android:color="#FFE8FFFF"/>
+                    <item android:offset="0.45" android:color="#FF75E9FF"/>
+                    <item android:offset="1" android:color="#FF00A9E8"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M54,62.5a18.5,18.5 0,1 0,0.1 0z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="44" android:centerY="70"
+                    android:gradientRadius="31">
+                    <item android:offset="0" android:color="#FFEAF1FF"/>
+                    <item android:offset="0.48" android:color="#FF9FC9FF"/>
+                    <item android:offset="1" android:color="#FF0877E8"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M54,17 L47,29 L61,29 Z M17,54 L29,47 L29,61 Z M91,54 L79,47 L79,61 Z M54,91 L47,79 L61,79 Z"/>
+    </group>
+</vector>
+""", encoding="utf-8")
+
+# Use an unscaled copy of the same mark in the in-app games header;
+# only the adaptive launcher foreground is reduced to Android's safe zone.
+header_foreground = res / "drawable/skyline_dimm_header.xml"
+header_xml = foreground.read_text(encoding="utf-8")
+header_xml = header_xml.replace(
+    'android:scaleX="0.72" android:scaleY="0.72" android:pivotX="54" android:pivotY="54"',
+    ''
+)
+header_foreground.write_text(header_xml, encoding="utf-8")
+
+# Replace the actual app label and user-facing legacy branding strings.
+base_strings = root / "app/src/main/res/values/strings.xml"
+if not base_strings.is_file():
+    raise SystemExit("Required app strings resource missing")
+strings_tree = ET.parse(base_strings)
+strings_root = strings_tree.getroot()
+app_name = strings_root.find("string[@name='app_name']")
+if app_name is None:
+    raise SystemExit("app_name resource missing")
+app_name.text = "Skyline Dimm"
+for node in strings_root.findall("string"):
+    if node.text:
+        node.text = node.text.replace("Strato Mali", "Skyline Dimm")
+ET.indent(strings_tree, space="    ")
+strings_tree.write(base_strings, encoding="utf-8", xml_declaration=True)
+
+manifest = root / "app/src/main/AndroidManifest.xml"
+manifest_text = manifest.read_text(encoding="utf-8")
+old_icon = '@drawable/strato_mali_launcher_exact'
+new_icon = '@drawable/logo_skyline'
+icon_count = manifest_text.count(old_icon)
+if icon_count != 2:
+    raise SystemExit(f"Expected exactly two native launcher icon references, found {icon_count}")
+manifest_text = manifest_text.replace(old_icon, new_icon)
+manifest.write_text(manifest_text, encoding="utf-8")
+if not adaptive.is_file() or not foreground.is_file():
+    raise SystemExit("Skyline Dimm adaptive launcher icon resources were not created")
+# Reuse the exact same Skyline Dimm mark in the Settings banner.
+# Use literal XML replacements rather than ElementTree so Android view-binding
+# IDs, include tags and namespace declarations remain byte-for-byte intact.
+settings_layout = res / "layout/settings_activity.xml"
+replace_once(settings_layout,
+    """                    <ImageView
+                        android:layout_width="72dp"
+                        android:layout_height="72dp"
+                        android:contentDescription="@string/app_name"
+                        android:src="@drawable/strato_mali_logo_transparent" />""",
+    """                    <ImageView
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:adjustViewBounds="true"
+                        android:contentDescription="@string/app_name"
+                        android:padding="2dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/skyline_dimm_header" />""")
+replace_once(settings_layout,
+    """                app:tabMode="scrollable"
+                app:tabGravity="start"
+                app:tabTextColor="@color/settings_secondary_text"
+                app:tabSelectedTextColor="@color/settings_on_container"
+                app:tabIndicator="@drawable/mali_settings_tab_indicator"
+                app:tabIndicatorGravity="stretch"
+                app:tabIndicatorFullWidth="true"
+                app:tabInlineLabel="true"
+                app:tabMinWidth="80dp" />""",
+    """                app:tabMode="scrollable"
+                app:tabGravity="center"
+                app:tabTextColor="@color/settings_secondary_text"
+                app:tabSelectedTextColor="@color/settings_on_container"
+                app:tabIndicator="@drawable/mali_settings_tab_indicator"
+                app:tabIndicatorGravity="stretch"
+                app:tabIndicatorFullWidth="false"
+                app:tabInlineLabel="true"
+                app:tabPaddingStart="8dp"
+                app:tabPaddingEnd="8dp"
+                app:tabMinWidth="0dp"
+                app:tabTextAppearance="@style/SettingsTabTextAppearance" />""")
+print("Applied Skyline Dimm Pix branding, shared Settings logo and centered settings tabs.")

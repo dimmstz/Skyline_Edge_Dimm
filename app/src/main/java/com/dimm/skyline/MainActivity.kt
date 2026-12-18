@@ -2,6 +2,8 @@ package com.dimm.skyline
 
 import android.app.Activity
 import android.os.Bundle
+import android.view.Gravity
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -13,14 +15,23 @@ class MainActivity : Activity() {
         fun dp(value: Int) = (value * density).toInt()
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(32), dp(24), dp(24))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(28), dp(24), dp(24))
             setBackgroundColor(0xFF101318.toInt())
         }
+        content.addView(ImageView(this).apply {
+            setImageResource(R.drawable.skyline_dimm_icon)
+            contentDescription = "Skyline Dimm"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(184), dp(184)).apply {
+            bottomMargin = dp(12)
+        })
         fun addText(value: String, size: Float, color: Int, bold: Boolean = false) {
             content.addView(TextView(this).apply {
                 text = value
                 textSize = size
                 setTextColor(color)
+                gravity = Gravity.CENTER
                 if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setPadding(0, dp(8), 0, dp(8))
             })

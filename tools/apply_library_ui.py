@@ -68,6 +68,31 @@ ET.register_namespace('app', 'http://schemas.android.com/apk/res-auto')
 ET.register_namespace('tools', 'http://schemas.android.com/tools')
 tree = ET.parse(layout)
 root_node = tree.getroot()
+
+# Replace the visible Strato Mali title and logo in the actual native games screen.
+# Keep the two existing text colors untouched (mali_text and mali_cyan).
+ns = "{http://schemas.android.com/apk/res/android}"
+brand_logo = next((e for e in root_node.iter()
+                   if e.tag == "ImageView" and e.get(ns + "src") == "@drawable/strato_mali_logo_transparent"), None)
+if brand_logo is None:
+    raise SystemExit("main_activity.xml: original Strato Mali logo anchor not found")
+brand_logo.set(ns + "src", "@drawable/skyline_dimm_header")
+brand_logo.set(ns + "layout_width", "42dp")
+brand_logo.set(ns + "layout_height", "42dp")
+brand_logo.set(ns + "scaleType", "fitCenter")
+brand_logo.set(ns + "adjustViewBounds", "true")
+brand_logo.set(ns + "padding", "2dp")
+brand_logo.set(ns + "contentDescription", "@string/app_name")
+
+brand_title = next((e for e in root_node.iter()
+                    if e.tag == "TextView" and e.get(ns + "text") == "Strato"), None)
+brand_suffix = next((e for e in root_node.iter()
+                     if e.tag == "TextView" and e.get(ns + "text") == " Mali"), None)
+if brand_title is None or brand_suffix is None:
+    raise SystemExit("main_activity.xml: split Strato Mali title anchors not found")
+brand_title.set(ns + "text", "Skyline")
+brand_suffix.set(ns + "text", " Dimm")
+
 featured = root_node.find(".//*[@android:id='@+id/featured_panel']", {"android": "http://schemas.android.com/apk/res/android"})
 if featured is None:
     raise SystemExit("main_activity.xml: featured_panel anchor not found")
@@ -125,4 +150,4 @@ actual_ids = {value.rsplit('/', 1)[-1] for element in check_root.iter()
 missing_ids = sorted(required_ids - actual_ids)
 if missing_ids:
     raise SystemExit('main_activity.xml lost required view IDs: ' + ', '.join(missing_ids))
-print("Applied Strato Mali library UI: single-tap launch, long-press actions, persistent search field, removed header search icon, and dark status bar.")
+print("Applied Skyline Dimm library UI: centered launcher branding, single-tap launch, long-press actions, persistent search field, removed header search icon, and dark status bar.")

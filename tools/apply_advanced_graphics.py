@@ -162,7 +162,9 @@ edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
     ("    var perfStats by sharedPreferences(context, false, prefName = prefName)\n",
      "    var perfStats by sharedPreferences(context, true, prefName = prefName)\n"),
     ("    var useDirectMemoryImport by sharedPreferences(context, false, prefName = prefName)\n",
-     "    var useDirectMemoryImport by sharedPreferences(context, true, prefName = prefName)\n")
+     "    var useDirectMemoryImport by sharedPreferences(context, true, prefName = prefName)\n"),
+    ("    var enableFoldableLayout by sharedPreferences(context, false, prefName = prefName)\n",
+     "    var enableFoldableLayout by sharedPreferences(context, true, prefName = prefName)\n")
 ])
 
 edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
@@ -239,6 +241,11 @@ edit("app/src/main/java/org/stratoemu/strato/settings/GlobalSettingsFragment.kt"
      '        "mipmap_lod_bias", "max_anisotropy",\n')
 ])
 
+edit("app/src/main/java/org/stratoemu/strato/settings/GlobalSettingsFragment.kt", [
+    ('        "enable_fast_gpu_readback_hack", "enable_fast_readback_writes", "disable_subgroup_shuffle", "validation_layer")',
+     '        "enable_fast_gpu_readback_hack", "enable_fast_readback_writes", "disable_subgroup_shuffle", "validation_layer", "log_level")')
+])
+
 edit("app/src/main/res/xml/emulation_preferences.xml", [
     ('        android:key="category_gpu"\n        android:title="@string/gpu">',
      '        android:key="category_gpu"\n        android:title="@string/advanced_graphics_controls">'),
@@ -312,6 +319,10 @@ gpu = next((e for e in preference_root if e.tag == "PreferenceCategory" and e.ge
 if presentation is None or gpu is None:
     raise SystemExit("Cannot organize settings: presentation/GPU categories are missing")
 
+debug = next((e for e in preference_root if e.tag == "PreferenceCategory" and e.get(ANDROID_NS + "key") == "category_debug"), None)
+if debug is None:
+    raise SystemExit("Cannot expose log level: debug category is missing")
+
 graphics = make_category("category_graphics_quality", "@string/graphics_quality")
 driver = make_category("category_gpu_driver", "@string/graphics_drivers")
 performance = make_category("category_performance", "@string/performance_stability")
@@ -334,6 +345,13 @@ for element in list(gpu):
         gpu.remove(element)
         performance.append(element)
 
+# Log level is runtime-supported in Release, unlike the release-disabled Vulkan
+# validation layer. Keep it visible in the GPU/performance tab in release builds.
+for element in list(debug):
+    if pref_key(element) == "log_level":
+        debug.remove(element)
+        performance.append(element)
+
 # Keep the settings screen ordered by user task: display, visual quality, drivers,
 # performance/latency, then audio and compatibility/debug sections.
 children = list(preference_root)
@@ -352,7 +370,7 @@ resources.write_text("""<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="graphics_quality">Qualidade gráfica</string>
     <string name="graphics_drivers">Drivers gráficos</string>
-    <string name="performance_stability">Desempenho, CPU e memória</string>
+    <string name="performance_stability">Desempenho, CPU, memória e registros</string>
     <string name="advanced_graphics_controls">GPU e desempenho avançado</string>
     <string name="mipmap_lod_bias">Mipmap LOD bias</string>
     <string name="mipmap_lod_bias_desc">Positive values select lower-resolution mip levels at distance and can reduce texture bandwidth. Negative values sharpen distant textures but may cause shimmering. Restart the game after changing.</string>
@@ -373,7 +391,7 @@ resources.write_text("""<?xml version="1.0" encoding="utf-8"?>
     <integer-array name="performance_profile_values">
         <item>0</item><item>1</item><item>2</item><item>5</item>
     </integer-array>
-    <string-array name="max_anisotropy_entries" translatable="false">
+    <string-array name="max_anisotropy_entries">
         <item>Game default</item><item>1x</item><item>2x</item><item>4x</item><item>8x</item><item>16x (device-limited)</item>
     </string-array>
     <integer-array name="max_anisotropy_values">
@@ -406,6 +424,13 @@ edit("app/src/main/java/org/stratoemu/strato/settings/NativeSettings.kt", [
 edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
     ("    var executorSlotCountScale by sharedPreferences(context, 6, prefName = prefName)\n",
      "    var executorSlotCountScale by sharedPreferences(context, 4, prefName = prefName)\n")
+])
+
+# Keep the Kotlin model and XML factory value aligned. Releasing guest texture
+# memory is a compatibility escape hatch, not a safe default for every title.
+edit("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt", [
+    ("    var freeGuestTextureMemory by sharedPreferences(context, true, prefName = prefName)\n",
+     "    var freeGuestTextureMemory by sharedPreferences(context, false, prefName = prefName)\n")
 ])
 
 # Resolve the decoded frame by its exact guest surface address. The previous FIFO-only
@@ -1162,5 +1187,48 @@ edit("app/src/main/java/org/stratoemu/strato/MainViewModel.kt", [
                 isLoadingRoms = false
             }
         }
+""")
+])
+
+
+# Align settings preference cards with their row content. Previously the
+# decoration inset the painted card without reserving the same horizontal
+# space in RecyclerView, leaving text and switches visually against the edges.
+edit("app/src/main/java/org/stratoemu/strato/settings/MaliPreferenceCards.kt", [
+    ("    private val side = 12 * density",
+     "    private val side = 14 * density"),
+    ("""        if (!category(parent, parent.getChildAdapterPosition(view))) {
+            outRect.top = gap
+            outRect.bottom = gap
+        }
+""",
+     """        if (!category(parent, parent.getChildAdapterPosition(view))) {
+            outRect.left = side.toInt()
+            outRect.right = side.toInt()
+            outRect.top = gap
+            outRect.bottom = gap
+        }
+"""),
+    ("""            val rect = RectF(child.left.toFloat() + side, child.top.toFloat(),
+                child.right.toFloat() - side, child.bottom.toFloat())
+""",
+     """            val rect = RectF(child.left.toFloat(), child.top.toFloat(),
+                child.right.toFloat(), child.bottom.toFloat())
+""")
+])
+
+# Keep the horizontal tab pills readable and centered on phone-sized screens.
+edit("app/src/main/res/values/settings_design.xml", [
+    ("""    </style>
+    <string name="settings_hub_title">Settings</string>
+""",
+     """    </style>
+    <style name="SettingsTabTextAppearance" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+    <string name="settings_hub_title">Settings</string>
 """)
 ])

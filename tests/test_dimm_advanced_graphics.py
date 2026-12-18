@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static end-to-end assertions for the Dimm settings-to-Vulkan and VIC patches."""
 from pathlib import Path
+import re
 import sys
 
 project_root = Path(__file__).resolve().parents[1]
@@ -60,7 +61,7 @@ checks = {
                                          '"force_triple_buffering"', '"disable_frame_throttling"',
                                          '"executor_slot_count_scale"', '"executor_flush_threshold"',
                                          '"use_direct_memory_import"', '"force_max_gpu_clocks"',
-                                         '"free_guest_texture_memory"', '"disable_shader_cache"']),
+                                         '"free_guest_texture_memory"', '"disable_shader_cache"', '"log_level"']),
     "Exact NVDEC frame address match": ("app/src/main/cpp/skyline/soc/host1x/video/video_core/host1x/host1x.h",
                                         ["if (it->first == offset)", "m_decode_order.find(offset)"]),
     "VIC multi-layer and alpha handling": ("app/src/main/cpp/skyline/soc/host1x/video/video_core/host1x/vic_processor.cpp",
@@ -132,6 +133,8 @@ expected_defaults = {
     "is_docked": "false",
     "perf_stats": "true",
     "use_direct_memory_import": "true",
+    "free_guest_texture_memory": "false",
+    "enable_foldable_layout": "true",
 }
 for key, expected in expected_defaults.items():
     preference = preferences_by_key.get(key)
@@ -140,6 +143,44 @@ for key, expected in expected_defaults.items():
         raise SystemExit(
             f"Requested default emulation preference {key}: expected {expected}, got {actual}"
         )
+
+settings_model = read("app/src/main/java/org/stratoemu/strato/settings/EmulationSettings.kt")
+for required in (
+    "executorSlotCountScale by sharedPreferences(context, 4",
+    "freeGuestTextureMemory by sharedPreferences(context, false",
+    "enableFoldableLayout by sharedPreferences(context, true",
+):
+    if required not in settings_model:
+        raise SystemExit(f"Factory default mismatch in Kotlin settings model: {required}")
+
+fragment = read("app/src/main/java/org/stratoemu/strato/settings/GlobalSettingsFragment.kt")
+def keys_for_set(name):
+    match = re.search(rf"private val {name} = setOf\((.*?)\)", fragment, re.S)
+    if not match:
+        raise SystemExit(f"Could not inspect settings visibility set: {name}")
+    return set(re.findall(r'"([^"]+)"', match.group(1)))
+visible_keys = keys_for_set("graphicsKeys") | keys_for_set("gpuKeys") | keys_for_set("folderKeys") | {"gpu_driver"}
+general_keys = {
+    "is_docked", "username_value", "profile_picture_value", "system_language",
+    "system_region", "is_internet_enabled", "is_audio_output_disabled"
+}
+xml_keys = {key for key, element in preferences_by_key.items() if element.tag != "PreferenceCategory"}
+unclassified = xml_keys - visible_keys - general_keys
+if unclassified:
+    raise SystemExit(f"Emulation settings without an explicit tab assignment: {sorted(unclassified)}")
+
+parent_by_key = {
+    key: category.get(android_ns + "key")
+    for category in preferences_xml.findall("PreferenceCategory")
+    for item in category
+    for key in [item.get(app_ns + "key") or item.get(android_ns + "key")]
+    if key
+}
+if parent_by_key.get("log_level") != "category_performance":
+    raise SystemExit("Release-visible log_level must be moved to category_performance")
+if parent_by_key.get("validation_layer") != "category_debug":
+    raise SystemExit("Vulkan validation layer must remain in the debug-only category")
+
 
 pt_settings = root / "app/src/main/res/values-pt-rBR/settings_design.xml"
 if not pt_settings.is_file():
@@ -172,6 +213,8 @@ pt_advanced_text = pt_advanced.read_text(encoding="utf-8")
 for translated in ("Perfil", "Personalizado", "Desempenho", "Moderado", "Hardcore"):
     if translated not in pt_advanced_text:
         raise SystemExit(f"Missing Brazilian Portuguese performance profile translation: {translated}")
+if "Padrão do jogo" not in pt_advanced_text or "limitado pela GPU" not in pt_advanced_text:
+    raise SystemExit("Missing Brazilian Portuguese anisotropy choices")
 
 for translated in ("Grade compacta", "Português do Brasil", "A–Z"):
     if translated not in pt_arrays_text:
@@ -341,4 +384,59 @@ if "import org.stratoemu.strato.loader.openSeekableRomDescriptor" not in emulati
     raise SystemExit("Game launch is missing the seekable descriptor helper import")
 
 
-print(f"PASS: {len(checks)} end-to-end graphics/video integration checks.")
+# Native settings branding and alignment regression checks.
+settings_layout = ET.parse(root / "app/src/main/res/layout/settings_activity.xml").getroot()
+settings_logo = next((node for node in settings_layout.iter()
+                      if node.tag == "ImageView"
+                      and node.get("{http://schemas.android.com/apk/res/android}contentDescription") == "@string/app_name"), None)
+if settings_logo is None:
+    raise SystemExit("Settings banner is missing the Skyline Dimm logo")
+for attr, expected in (
+    ("src", "@drawable/skyline_dimm_header"),
+    ("layout_width", "56dp"),
+    ("layout_height", "56dp"),
+    ("scaleType", "fitCenter"),
+    ("adjustViewBounds", "true"),
+):
+    actual = settings_logo.get("{http://schemas.android.com/apk/res/android}" + attr)
+    if actual != expected:
+        raise SystemExit(f"Settings logo {attr}: expected {expected}, got {actual}")
+
+settings_tabs = next((node for node in settings_layout.iter()
+                      if node.tag.endswith("TabLayout")
+                      and node.get("{http://schemas.android.com/apk/res/android}id") == "@+id/settings_tabs"), None)
+if settings_tabs is None:
+    raise SystemExit("Settings tab pill row is missing")
+for attr, expected in (
+    ("tabGravity", "center"),
+    ("tabMode", "scrollable"),
+    ("tabMinWidth", "0dp"),
+    ("tabPaddingStart", "8dp"),
+    ("tabPaddingEnd", "8dp"),
+    ("tabIndicatorFullWidth", "false"),
+    ("tabTextAppearance", "@style/SettingsTabTextAppearance"),
+):
+    actual = settings_tabs.get("{http://schemas.android.com/apk/res-auto}" + attr)
+    if actual != expected:
+        raise SystemExit(f"Settings tabs {attr}: expected {expected}, got {actual}")
+
+cards = read("app/src/main/java/org/stratoemu/strato/settings/MaliPreferenceCards.kt")
+for required in (
+    "outRect.left = side.toInt()",
+    "outRect.right = side.toInt()",
+    "outRect.top = gap",
+    "outRect.bottom = gap",
+    "val rect = RectF(child.left.toFloat(), child.top.toFloat(),",
+    "child.right.toFloat(), child.bottom.toFloat())",
+):
+    if required not in cards:
+        raise SystemExit(f"Settings preference card alignment missing: {required}")
+if "child.left.toFloat() + side" in cards or "child.right.toFloat() - side" in cards:
+    raise SystemExit("Settings cards still use decorative-only side insets without row offsets")
+
+tab_style = read("app/src/main/res/values/settings_design.xml")
+for required in ("SettingsTabTextAppearance", "android:textSize", "13sp", "android:textAllCaps"):
+    if required not in tab_style:
+        raise SystemExit(f"Settings tab typography missing: {required}")
+
+print(f"PASS: {len(checks)} end-to-end graphics/video integration checks plus settings branding/layout checks.")
