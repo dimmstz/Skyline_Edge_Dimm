@@ -34,8 +34,8 @@ checks = {
     "native APK is attached to the canonical versioned release": "tag_name: ${{ needs.reference-core-build.outputs.release_tag }}" in workflow and "Publish native emulator release" in workflow,
     "AAB signature is checked": "jarsigner -verify dist/SkylineDimm-release.aab" in workflow,
     "native release is not blocked by skipped Android publish on manual run": "needs.publish-android-release.result == 'skipped'" in workflow,
-    "README documents any-branch CI": "Push para qualquer branch." in readme,
-    "README states scaffold is not integrated": "ainda é um scaffold de diagnóstico" in readme,
+    "README documents any-branch CI": "Em todo push de branch" in readme,
+    "README states scaffold is not integrated": "não comprova, por si só, que o scaffold" in readme,
 }
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
