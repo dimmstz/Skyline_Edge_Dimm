@@ -1,129 +1,108 @@
+<div align="center">
+
+<img src="assets/skyline-dimm-icon.svg" alt="Ícone principal do Skyline Dimm" width="160" height="160" />
+
 # Skyline Dimm
+
+**Reconstrução independente do Skyline Edge para Android**
 
 [![Android CI and Release](https://github.com/dimmstz/Skyline_Edge_Dimm/actions/workflows/android-build.yml/badge.svg?branch=master)](https://github.com/dimmstz/Skyline_Edge_Dimm/actions/workflows/android-build.yml)
 [![Latest Release](https://img.shields.io/github/v/release/dimmstz/Skyline_Edge_Dimm?display_name=tag)](https://github.com/dimmstz/Skyline_Edge_Dimm/releases)
 
-Projeto independente de reconstrução e estudo do Skyline Edge 69 para Android. O repositório contém uma base Android mínima, ferramentas de análise do APK, patches para uma fonte pública Strato/Skyline e automação de compilação.
+</div>
 
-> **Estado atual:** o aplicativo Android da raiz ainda é um scaffold de diagnóstico. A build nativa Strato/Skyline é produzida separadamente; a presença de `libskyline.so` nesse APK não significa que o scaffold já esteja integrado ao núcleo. Ainda não é uma versão final funcional do emulador.
+> **Estado do projeto:** o repositório mantém uma aplicação Android de diagnóstico e um fluxo separado que compila a fonte nativa Strato/Skyline para ARM64. A presença de `libskyline.so` no APK nativo não comprova, por si só, que o scaffold da raiz esteja integrado ao núcleo ou que jogos já funcionem. A execução real ainda depende de validação em dispositivo.
 
-## Estado técnico
+## Versão configurada
 
-- Identidade Android do projeto: `com.dimm.skyline`.
-- SDK de compilação/alvo: API 35.
-- JDK: 17; Gradle do CI: 8.9.
-- A fonte nativa de referência é fixada no workflow por commit, para tornar as builds reproduzíveis.
-- A integração JNI, a interface de emulação e a execução de jogos precisam ser concluídas e validadas em aparelho.
-- Os testes automatizados de vídeo/Vulkan não substituem testes visuais e de desempenho no Galaxy M23.
-
-Consulte:
-- [Análise estrutural do APK](APK_REVERSE_ENGINEERING.md)
-- [Mapeamento DEX/JNI/ELF](docs/EDGE69_REVERSE_ENGINEERING.md)
-- [Correlação com fonte pública](docs/EDGE69_SOURCE_CORRELATION.md)
-- [Auditoria de recursos VFX/FPS](docs/VFX_FPS_BACKEND_AUDIT.md)
-- [Compatibilidade e desempenho Adreno 619](docs/PERFORMANCE_ADRENO_619.md)
-
-## GitHub Actions
-
-Workflow principal: [`.github/workflows/android-build.yml`](.github/workflows/android-build.yml).
-
-### Quando executa
-
-- Push para qualquer branch.
-- Pull request para qualquer branch.
-- Execução manual em **Actions → Android CI and Release → Run workflow**.
-
-A CI padrão compila o scaffold Android e executa os testes unitários. Ela não publica Releases em branches de desenvolvimento nem em pull requests.
-
-### Artefatos da CI
-
-O artefato `SkylineDimm-Android-<run number>` pode conter:
-
-| Arquivo | Descrição |
+| Campo | Valor |
 |---|---|
-| `SkylineDimm-debug.apk` | APK de depuração para testes locais. |
-| `SkylineDimm-release.apk` | Variante release do scaffold; pode estar sem assinatura persistente. |
-| `SkylineDimm-release.aab` | Android App Bundle do scaffold; não representa ainda o emulador integrado. |
-| `DEBUG-METADATA.txt` / `RELEASE-METADATA.txt` | Identidade e versão extraídas dos pacotes. |
-| `SHA256SUMS.txt` | Hashes SHA-256 dos artefatos. |
-| `SIGNING_STATUS.txt` | Situação da assinatura. |
+| Versão Android | `0.1.218` |
+| versionCode | `75` |
+| Tag correspondente | `v0.1.218` |
+| Application ID | `com.dimm.skyline` |
+| ABI nativa | `arm64-v8a` |
+| minSdk / targetSdk | `29 / 35` |
+| JDK / Gradle | `17 / 8.9` |
 
-Os artefatos temporários expiram conforme a retenção configurada no workflow.
+A fonte única da versão é [`version.properties`](version.properties). Para cada publicação, atualize em conjunto `VERSION_NAME`, `VERSION_CODE` e `RELEASE_TAG`. O código da versão deve sempre aumentar; a tag deve ser exatamente `v${VERSION_NAME}`. O workflow valida esses contratos e não reutiliza uma tag já publicada para uma nova versão.
 
-### Build nativa Strato/Skyline (APK do emulador)
+## Compilações e artefatos
 
-A build nativa ARM64 é a compilação destinada a gerar o APK do emulador. **Ela agora é executada automaticamente em todo push de branch e em pull requests**, inclusive nas branches de desenvolvimento. Também pode ser iniciada manualmente marcando `build_reference_core`.
+O workflow [Android CI and Release](.github/workflows/android-build.yml) executa:
 
-O job baixa a revisão fixa da fonte Strato/Skyline, aplica os patches Dimm, executa os testes automatizados de vídeo/Vulkan e compila `SkylineDimm-M23-ARM64.apk`. O artefato correto é `Skyline-Dimm-Advanced-Graphics-Video-APK`.
+- Em todo push de branch: testes, build Android, validação dos pacotes e build nativa ARM64.
+- Em pull requests: testes e verificações de build, sem acesso a segredos de assinatura nem publicação.
+- Manualmente: em **Actions → Android CI and Release → Run workflow**; a opção `build_reference_core` permite solicitar explicitamente a compilação nativa longa.
+- Em push para `master`: publicação versionada, somente quando a assinatura persistente está configurada.
 
-Atenção: `SkylineDimm-release.apk` dentro de `SkylineDimm-Android-<run number>` é apenas o scaffold Android e **não** é o APK nativo do emulador. Para testar o emulador, baixe o artefato nativo acima. Pull requests executam a CI rápida; o build nativo é feito no push da branch de origem.
+### Artefatos
 
-### Publicação de Releases
+| Artefato | Conteúdo | Uso |
+|---|---|---|
+| `SkylineDimm-Android-<run>` | APK debug, APK/AAB do scaffold, metadados e SHA-256 | Diagnóstico da camada Android |
+| `Skyline-Dimm-Advanced-Graphics-Video-APK` | APK nativo ARM64, metadados, informações de build e SHA-256 | Teste do pacote nativo compilado |
 
-A publicação automática é restrita a builds na `master` e exige assinatura persistente configurada. A CI de PR e de branches de desenvolvimento não recebe permissão para publicar releases.
+**Atenção:** o APK de release do artefato `SkylineDimm-Android-<run>` é o scaffold da raiz, não o emulador nativo. Para obter o APK nativo, use o artefato `Skyline-Dimm-Advanced-Graphics-Video-APK` da mesma execução.
 
-Antes de uma nova publicação, atualize em conjunto os três valores em `version.properties`:
+A CI verifica identidade do pacote, versão, ABI, integridade ZIP, alinhamento, assinatura e arquitetura ELF da biblioteca nativa no APK correspondente. Isso comprova a integridade estrutural da compilação, não a compatibilidade de jogos ou FPS em aparelho.
 
-- `VERSION_NAME`: versão Android.
-- `VERSION_CODE`: inteiro positivo, sempre crescente.
-- `RELEASE_TAG`: deve ser exatamente `v${VERSION_NAME}`.
+## Tags e GitHub Releases
 
-O workflow recusa publicar se a tag já existir. Isso evita mover ou sobrescrever acidentalmente uma versão publicada.
+As publicações usam uma única versão/tag por release. Em uma execução de publicação na `master`:
 
-Configure os seguintes GitHub Actions Secrets em **Settings → Secrets and variables → Actions** para assinatura persistente:
+1. O workflow lê e valida `version.properties`.
+2. O job Android cria a Release versionada com APK/AAB, quando a assinatura persistente está disponível.
+3. O job nativo reutiliza a mesma tag/Release e acrescenta o APK ARM64 e seus metadados; não tenta criar uma segunda tag concorrente.
+4. Os arquivos publicados incluem hashes SHA-256 para verificação.
+
+Em uma execução manual nativa autorizada com assinatura persistente, o job nativo também pode criar a Release quando ainda não existe. Execuções de PR e branches de desenvolvimento não publicam Releases. A execução disparada pela criação de uma tag não é usada como gatilho de compilação, evitando ciclos duplicados.
+
+### Assinatura persistente
+
+Configure em **Settings → Secrets and variables → Actions**:
 
 - `ANDROID_KEYSTORE_BASE64`
 - `ANDROID_STORE_PASSWORD`
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-Nunca adicione keystore, senhas, firmware, prod.keys ou title.keys ao repositório, logs ou artefatos. Builds assinadas com chave temporária são apenas para teste e não podem atualizar instalações assinadas com outra chave.
+Sem os quatro segredos válidos, o workflow pode produzir APKs de teste assinados temporariamente, mas não deve publicar esses pacotes como atualização distribuível. Uma assinatura temporária não atualiza instalações assinadas com outra chave.
 
-## Compilar localmente
+Nunca armazene keystore, senhas, firmware, `prod.keys` ou `title.keys` no repositório, nos logs ou nos artefatos.
 
-Requisitos: JDK 17, Android SDK com plataforma 35 e Build Tools 35.0.0, Gradle 8.9.
+## Ambiente e compilação local
 
-Na raiz do repositório:
+Requisitos: JDK 17, Android SDK Platform 35, Build Tools 35.0.0 e Gradle 8.9.
 
 ```bash
 gradle --no-daemon clean testDebugUnitTest assembleDebug assembleRelease bundleRelease
 ```
 
-Saídas:
+Saídas do scaffold:
+
 - `app/build/outputs/apk/debug/app-debug.apk`
 - `app/build/outputs/apk/release/`
 - `app/build/outputs/bundle/release/app-release.aab`
 
-## Estrutura principal
+## Auditorias e documentação
 
-```text
-.
-├── .github/workflows/
-│   ├── android-build.yml
-│   └── cleanup-actions.yml
-├── app/
-│   ├── build.gradle.kts
-│   └── src/main/
-├── docs/
-├── tests/
-├── third_party/
-├── tools/
-├── version.properties
-├── APK_ANALYSIS.json
-└── README.md
-```
+- [Análise estrutural do APK](APK_REVERSE_ENGINEERING.md)
+- [Mapeamento DEX/JNI/ELF](docs/EDGE69_REVERSE_ENGINEERING.md)
+- [Correlação com fonte pública](docs/EDGE69_SOURCE_CORRELATION.md)
+- [Auditoria de recursos VFX/FPS](docs/VFX_FPS_BACKEND_AUDIT.md)
+- [Compatibilidade e desempenho Adreno 619](docs/PERFORMANCE_ADRENO_619.md)
+- [Histórico de alterações](CHANGELOG.md)
 
-## Próximas etapas
+## Próximas etapas técnicas
 
-1. Integrar o núcleo nativo ao aplicativo Android (Kotlin/JNI/C++/Vulkan).
-2. Implementar seleção e execução de jogos com acesso SAF/URI sem cópias desnecessárias.
-3. Integrar firmware e configurações de forma segura, sem armazenar ou publicar chaves privadas.
-4. Validar decodificação de vídeo, controles, áudio e renderização.
-5. Medir FPS, frametime, memória e temperatura no Galaxy M23 e em GPUs Mali.
-6. Só então declarar uma versão funcional e promover os artefatos para distribuição.
+1. Integrar o núcleo nativo ao aplicativo Android por Kotlin/JNI/C++/Vulkan.
+2. Implementar seleção e execução de jogos com SAF/URI.
+3. Integrar firmware e configurações de forma segura, sem incluir chaves privadas.
+4. Validar controles, áudio, vídeo e renderização.
+5. Medir FPS, frametime, memória e temperatura em dispositivos reais, incluindo Galaxy M23/Adreno 619 e GPUs Mali.
+6. Declarar compatibilidade funcional somente após testes práticos reproduzíveis.
 
 ## Licenças e atribuições
 
-O repositório inclui componentes e patches com licenças distintas. Preserve os avisos de copyright e os arquivos de licença de cada dependência. A presença de uma licença em um componente não concede automaticamente direitos sobre o APK de referência ou sobre bibliotecas de terceiros.
-
-Skyline Dimm é um projeto independente, sem afiliação ou endosso dos autores originais do Skyline ou de fabricantes de dispositivos.
+O projeto reúne componentes com licenças distintas. Preserve os avisos de copyright e os arquivos de licença de cada dependência. Skyline Dimm é um projeto independente, sem afiliação ou endosso dos autores originais do Skyline ou de fabricantes de dispositivos.
