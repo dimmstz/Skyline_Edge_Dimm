@@ -4,6 +4,11 @@ All notable project changes are documented here.
 
 ## [Unreleased]
 
+### Fixed
+- Prevented scaffold APK/AAB (sub-megabyte diagnostic packages) from being attached to official GitHub Releases.
+- Consolidated release publication into one native ARM64 job with a minimum APK size guard, libskyline presence check, signature, alignment, package metadata and SHA-256 validation.
+- Kept scaffold builds as clearly named CI artifacts and preserved the scheduled Actions cleanup workflow.
+
 ### Changed
 - Updated the README with the current build, artifact, signing and versioning workflow, including the primary project icon.
 - Fixed native APK publication so it attaches to the versioned GitHub Release created by the Android package job instead of rejecting the already-created tag.
