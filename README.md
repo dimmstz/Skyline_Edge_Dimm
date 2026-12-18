@@ -17,9 +17,9 @@
 
 | Campo | Valor |
 |---|---|
-| Versão Android | `0.1.218` |
-| versionCode | `75` |
-| Tag correspondente | `v0.1.218` |
+| Versão Android | `0.1.219` |
+| versionCode | `76` |
+| Tag correspondente | `v0.1.219` |
 | Application ID | `com.dimm.skyline` |
 | ABI nativa | `arm64-v8a` |
 | minSdk / targetSdk | `29 / 35` |
