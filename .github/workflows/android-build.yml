@@ -368,7 +368,29 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
           set -o pipefail
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "cmake;3.22.1"
+
+          # NDK archives can arrive truncated; install separately with clean retries.
+          NDK_VERSION="26.1.10909125"
+          for attempt in 1 2 3; do
+            if "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "ndk;$NDK_VERSION"; then
+              test -x "$ANDROID_HOME/ndk/$NDK_VERSION/ndk-build" && break
+            fi
+            echo "::warning::NDK installation attempt $attempt failed; clearing incomplete package data."
+            rm -rf "$ANDROID_HOME/ndk/$NDK_VERSION"
+            find "$ANDROID_HOME/temp" -maxdepth 1 -type f -delete 2>/dev/null || true
+            find "$HOME/.android/cache" -maxdepth 1 -type f -delete 2>/dev/null || true
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Android NDK $NDK_VERSION could not be installed after three clean attempts."
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
+          test -x "$ANDROID_HOME/ndk/$NDK_VERSION/ndk-build"
 
       - name: Configure Android release signing
         id: signing
