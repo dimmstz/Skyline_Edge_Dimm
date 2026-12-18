@@ -2,6 +2,13 @@
 
 All notable project changes are documented here.
 
+## [Unreleased]
+
+### Changed
+- Updated the README with the current build, artifact, signing and versioning workflow, including the primary project icon.
+- Fixed native APK publication so it attaches to the versioned GitHub Release created by the Android package job instead of rejecting the already-created tag.
+- Updated workflow contract tests to cover the shared release flow and README status.
+
 ## [0.1.0-reconstruction] - 2026-11-25
 
 ### Added
