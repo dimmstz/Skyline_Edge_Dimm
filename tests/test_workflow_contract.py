@@ -5,6 +5,7 @@ import re
 
 root = Path(__file__).resolve().parents[1]
 workflow = (root / ".github/workflows/android-build.yml").read_text(encoding="utf-8")
+cleanup = (root / ".github/workflows/cleanup-actions.yml").read_text(encoding="utf-8")
 readme = (root / "README.md").read_text(encoding="utf-8")
 version = {}
 for line in (root / "version.properties").read_text(encoding="utf-8").splitlines():
@@ -34,6 +35,10 @@ checks = {
     "native APK is the only release package": "tag_name: ${{ needs.reference-core-build.outputs.release_tag }}" in workflow and "Publish native emulator release" in workflow and "SkylineDimm-M23-ARM64.apk" in workflow and "SkylineDimm-Scaffold-release.apk" not in workflow.split("  publish-native-release:", 1)[1],
     "scaffold AAB signature is checked in CI": "jarsigner -verify dist/SkylineDimm-Scaffold-release.aab" in workflow,
     "native APK has a 10 MiB minimum size guard": "APK_BYTES" in workflow and "10485760" in workflow,
+    "native release job is self-contained after artifact download": "ANDROID_HOME/build-tools" not in workflow.split("  publish-native-release:", 1)[1],
+    "cleanup runs scheduled and manually": "schedule:" in cleanup and "workflow_dispatch:" in cleanup,
+    "cleanup keeps the newest 20 runs per branch": "KEEP_PER_BRANCH = 20" in cleanup,
+    "cleanup deletes only workflow runs, not tags or releases": "github.rest.actions.deleteWorkflowRun" in cleanup and "deleteRef" not in cleanup and "deleteRelease" not in cleanup,
     "README documents any-branch CI": "Em todo push de branch" in readme,
     "README states scaffold is not integrated": "não comprova, por si só, que o scaffold" in readme,
 }
