@@ -34,29 +34,31 @@ O workflow [Android CI and Release](.github/workflows/android-build.yml) executa
 - Em todo push de branch: testes, build Android, validação dos pacotes e build nativa ARM64.
 - Em pull requests: testes e verificações de build, sem acesso a segredos de assinatura nem publicação.
 - Manualmente: em **Actions → Android CI and Release → Run workflow**; a opção `build_reference_core` permite solicitar explicitamente a compilação nativa longa.
-- Em push para `master`: publicação versionada, somente quando a assinatura persistente está configurada.
+- Em push para `master`: publicação versionada somente do APK nativo ARM64, após assinatura persistente e validação estrutural.
 
 ### Artefatos
 
 | Artefato | Conteúdo | Uso |
 |---|---|---|
-| `SkylineDimm-Android-<run>` | APK debug, APK/AAB do scaffold, metadados e SHA-256 | Diagnóstico da camada Android |
+| `SkylineDimm-Scaffold-Android-<run>` | APK debug, APK/AAB do scaffold, metadados e SHA-256 | Diagnóstico da camada Android |
 | `Skyline-Dimm-Advanced-Graphics-Video-APK` | APK nativo ARM64, metadados, informações de build e SHA-256 | Teste do pacote nativo compilado |
 
-**Atenção:** o APK de release do artefato `SkylineDimm-Android-<run>` é o scaffold da raiz, não o emulador nativo. Para obter o APK nativo, use o artefato `Skyline-Dimm-Advanced-Graphics-Video-APK` da mesma execução.
+**Atenção:** o APK de release do artefato `SkylineDimm-Scaffold-Android-<run>` é o scaffold da raiz, não o emulador nativo. Para obter o APK nativo, use o artefato `Skyline-Dimm-Advanced-Graphics-Video-APK` da mesma execução.
 
 A CI verifica identidade do pacote, versão, ABI, integridade ZIP, alinhamento, assinatura e arquitetura ELF da biblioteca nativa no APK correspondente. Isso comprova a integridade estrutural da compilação, não a compatibilidade de jogos ou FPS em aparelho.
 
 ## Tags e GitHub Releases
 
-As publicações usam uma única versão/tag por release. Em uma execução de publicação na `master`:
+A Release oficial contém **somente o APK nativo ARM64**: `SkylineDimm-M23-ARM64.apk`. O APK/AAB pequeno da camada scaffold é mantido apenas como artefato de diagnóstico do Actions e nunca será anexado à Release para não ser confundido com o emulador.
 
-1. O workflow lê e valida `version.properties`.
-2. O job Android cria a Release versionada com APK/AAB, quando a assinatura persistente está disponível.
-3. O job nativo reutiliza a mesma tag/Release e acrescenta o APK ARM64 e seus metadados; não tenta criar uma segunda tag concorrente.
-4. Os arquivos publicados incluem hashes SHA-256 para verificação.
+O job de publicação só roda após a compilação nativa e as validações completas. Antes de criar a tag, ele confirma:
 
-Em uma execução manual nativa autorizada com assinatura persistente, o job nativo também pode criar a Release quando ainda não existe. Execuções de PR e branches de desenvolvimento não publicam Releases. A execução disparada pela criação de uma tag não é usada como gatilho de compilação, evitando ciclos duplicados.
+- Package `com.dimm.skyline`, versão e versionCode correspondentes a `version.properties`.
+- ABI `arm64-v8a`, biblioteca `lib/arm64-v8a/libskyline.so` e arquitetura ELF64/AArch64.
+- Integridade ZIP, alinhamento, assinatura persistente e SHA-256.
+- Tamanho mínimo de 10 MiB, para bloquear o APK scaffold ou um pacote nativo incompleto.
+
+O job recusa tags já existentes. Para uma nova publicação, incremente `VERSION_NAME` e `VERSION_CODE` e defina `RELEASE_TAG=v<VERSION_NAME>`. Não há duas tarefas concorrentes tentando criar a mesma Release. Pull requests e branches de desenvolvimento compilam e testam, mas não publicam.
 
 ### Assinatura persistente
 
