@@ -610,30 +610,9 @@ jobs:
           grep -q "versionName='${{ needs.reference-core-build.outputs.version_name }}'" release-assets/APK-METADATA.txt
           (cd release-assets && sha256sum --check SHA256SUMS.txt)
 
-      - name: Refuse to overwrite an existing tag during native publication
-        if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ needs.reference-core-build.outputs.release_tag }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          status="$(curl --silent --show-error --output "$RUNNER_TEMP/tag-response.json" --write-out '%{http_code}' \
-            --header "Accept: application/vnd.github+json" \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG")"
-          case "$status" in
-            404) ;;
-            200)
-              echo "::error::Release tag $RELEASE_TAG already exists. Bump VERSION_NAME, VERSION_CODE and RELEASE_TAG before publishing."
-              exit 1
-              ;;
-            *)
-              echo "::error::Could not verify release tag availability (HTTP $status)."
-              exit 1
-              ;;
-          esac
-
+      # The Android release job may already have created this version tag/release.
+      # softprops/action-gh-release updates that release and appends the native APK.
+      # A manual native-only run creates the release when it does not exist.
       - name: Publish native emulator release
         uses: softprops/action-gh-release@v2
         with:
@@ -672,7 +651,8 @@ jobs:
 # - version.properties is the single source of truth for VERSION_NAME, VERSION_CODE and RELEASE_TAG.
 # - Bump all three values together for each intended native release.
 # - A successful master/main Android build publishes the verified release APK and AAB under RELEASE_TAG.
-# - The optional native Strato APK is attached to that same release only when persistent signing is configured.
+# - The native Strato APK is attached to the same versioned release when persistent signing is configured.
+# - Native publication reuses a release created by publish-android-release; it must not reject its tag.
 # - Run numbers never become app versions.
 # - Tag-triggered runs are skipped to prevent recursive duplicate builds/releases.
 
