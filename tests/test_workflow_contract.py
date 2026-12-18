@@ -24,7 +24,7 @@ checks = {
     "native emulator APK builds on branch pushes and pull requests": "if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.build_reference_core) }}" in workflow,
     "release publication requires persistent signing": "needs.build.outputs.persistent_signing == 'true'" in workflow,
     "release tag must match version name": '[[ "$RELEASE_TAG" == "v$VERSION_NAME" ]]' in workflow,
-    "native publication reuses the existing versioned release": "reuses that release and appends the native APK" in workflow and "Refuse to overwrite an existing tag during native publication" not in workflow,
+    "native publication reuses the existing versioned release": "updates that release and appends the native APK" in workflow and "Refuse to overwrite an existing tag during native publication" not in workflow,
     "APK alignment is checked": 'zipalign" -c -v 4 "$RELEASE_APK"' in workflow,
     "native APK ZIP integrity is checked": 'unzip -tq "$NATIVE_APK"' in workflow,
     "native APK minSdk and targetSdk are checked": "sdkVersion:'29'" in workflow and "targetSdkVersion:'35'" in workflow,
