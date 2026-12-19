@@ -24,7 +24,7 @@ checks = {
     "persistent signing status is exported": "persistent_signing: ${{ steps.signing.outputs.persistent }}" in workflow,
     "native emulator APK builds on branch pushes and pull requests": "if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.build_reference_core) }}" in workflow,
     "native release publication requires persistent signing": "needs.reference-core-build.outputs.persistent_signing == 'true'" in workflow,
-    "NDK installation retries corrupted downloads": '"ndk;26.1.10909125"' in workflow and "for attempt in 1 2 3" in workflow and "clearing incomplete package data" in workflow,
+    "NDK installation retries corrupted downloads": 'NDK_VERSION="26.1.10909125"' in workflow and '"ndk;$NDK_VERSION"' in workflow and "for attempt in 1 2 3" in workflow and "clearing incomplete package data" in workflow,
     "release tag must match version name": '[[ "$RELEASE_TAG" == "v$VERSION_NAME" ]]' in workflow,
     "scaffold APK/AAB are never published as release assets": "SkylineDimm-Scaffold-release.apk" in workflow and "SkylineDimm-Scaffold-release.aab" in workflow and "publish-android-release" not in workflow,
     "APK alignment is checked": 'zipalign" -c -v 4 "$RELEASE_APK"' in workflow,
