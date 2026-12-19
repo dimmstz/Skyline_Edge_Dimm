@@ -1048,6 +1048,59 @@ edit("app/src/main/java/org/stratoemu/strato/EmulationActivity.kt", [
 
 print("Applied Dimm advanced graphics settings: Vulkan resolution scale, mipmap LOD bias, anisotropy, GPU scheduling, clocks, memory and frame pacing controls.")
 
+# Reject malformed guest texture views before they reach TextureManager/Vulkan.
+# Corrupt TIC mip ranges can underflow when converted to Vulkan subresource ranges;
+# invalid layer ranges can likewise produce driver-dependent failures/device loss.
+edit("app/src/main/cpp/skyline/gpu/interconnect/common/textures.cpp", [
+    ("""            size_t size; //!< The size of the texture in bytes
+""",
+     """            const auto viewLayerCount{guest.GetViewLayerCount()};
+            const auto maxImageArrayLayers{ctx.gpu.vkPhysicalDevice.getProperties().limits.maxImageArrayLayers};
+            const bool invalidTextureView{
+                !guest.format ||
+                guest.dimensions.width == 0 || guest.dimensions.height == 0 || guest.dimensions.depth == 0 ||
+                guest.mipLevelCount == 0 || guest.viewMipCount == 0 ||
+                guest.viewMipBase >= guest.mipLevelCount ||
+                guest.viewMipCount > guest.mipLevelCount - guest.viewMipBase ||
+                guest.layerCount == 0 || viewLayerCount == 0 ||
+                guest.baseArrayLayer >= maxImageArrayLayers ||
+                viewLayerCount > maxImageArrayLayers - guest.baseArrayLayer
+            };
+            if (invalidTextureView) {
+                LOGW("Rejecting invalid TIC texture view index={} format=0x{:08X} dimensions={}x{}x{} mipLevels={} viewMip={}+{} baseLayer={} layers={}",
+                     index, textureHeader.formatWord.Raw(), guest.dimensions.width, guest.dimensions.height,
+                     guest.dimensions.depth, guest.mipLevelCount, guest.viewMipBase, guest.viewMipCount,
+                     guest.baseArrayLayer, viewLayerCount);
+                if (!nullTextureView)
+                    nullTextureView = CreateNullTexture(ctx);
+                textureHeaderCache[index] = {textureHeader, nullTextureView.get(),
+                                             ctx.channelCtx.channelSequenceNumber};
+                return nullTextureView.get();
+            }
+
+            size_t size; //!< The size of the texture in bytes
+""")
+]);
+
+# Add validation before TextureManager::FindOrCreate so malformed TIC data never
+# creates an image or submits an invalid image-layout transition.
+edit("app/src/main/cpp/skyline/gpu/interconnect/common/textures.cpp", [
+    ("""            auto mappings{ctx.channelCtx.asCtx->gmmu.TranslateRange(textureHeader.Iova(), guest.GetSize())};
+""",
+     """            if (textureHeader.Iova() == 0 || guest.GetSize() == 0) {
+                LOGW("Rejecting empty guest texture mapping index={} iova=0x{:X} size={}",
+                     index, textureHeader.Iova(), guest.GetSize());
+                if (!nullTextureView)
+                    nullTextureView = CreateNullTexture(ctx);
+                textureHeaderCache[index] = {textureHeader, nullTextureView.get(),
+                                             ctx.channelCtx.channelSequenceNumber};
+                return nullTextureView.get();
+            }
+
+            auto mappings{ctx.channelCtx.asCtx->gmmu.TranslateRange(textureHeader.Iova(), guest.GetSize())};
+""")
+]);
+
 # VFX/FPS backend audit instrumentation. Record real Vulkan capabilities only;
 # do not pretend guest effects can be classified safely.
 edit("app/src/main/cpp/skyline/gpu.cpp", [
